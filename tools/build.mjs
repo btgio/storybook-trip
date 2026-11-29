@@ -9,7 +9,7 @@
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { exportIcons, ICON_SIZES } from './icons.mjs';
@@ -72,7 +72,8 @@ const csp = [
   "img-src 'self' blob: data:",
   "media-src 'self' blob:",
   'font-src data:',
-  "connect-src 'self'",
+  // blob: is in-memory data (textures inside a .glb), not an address on the network.
+  "connect-src 'self' blob:",
   "worker-src 'self'",
   "manifest-src 'self'",
   "base-uri 'none'",
@@ -93,7 +94,13 @@ await exportIcons('public/icon.svg', path.join(outDir, 'icons'));
 const manifest = await readFile('public/manifest.webmanifest', 'utf8');
 await writeFile(path.join(outDir, 'manifest.webmanifest'), manifest);
 
-const precache = ['./', './manifest.webmanifest', ...ICON_SIZES.map((s) => `./icons/icon-${s}.png`)];
+// Models: the park's pack pieces, plus anything dropped into the model slots.
+await cp('public/models', path.join(outDir, 'models'), { recursive: true });
+const modelFiles = (await readdir(path.join(outDir, 'models'), { recursive: true, withFileTypes: true }))
+  .filter((entry) => entry.isFile() && !entry.name.endsWith('.md'))
+  .map((entry) => './' + path.relative(outDir, path.join(entry.parentPath ?? entry.path, entry.name)).split(path.sep).join('/'));
+
+const precache = ['./', './manifest.webmanifest', ...ICON_SIZES.map((s) => `./icons/icon-${s}.png`), ...modelFiles];
 const sw = (await readFile('public/sw.js', 'utf8'))
   .replaceAll('__BUILD_ID__', buildId)
   .replaceAll('__CHANNEL__', channel)

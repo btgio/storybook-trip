@@ -15,3 +15,6 @@ dist/
 *.m4v
 family-backup-*.json
 clips/
+
+# Model textures are part of the game and are allowed in the models folder.
+!public/models/**
