@@ -10,6 +10,7 @@ import { adjustFace, faceStore, pickPhoto } from './faces.js';
 import { glowUniforms, makeGlow, makeSparkles } from './glow.js';
 import { createInput } from './input.js';
 import { LOOKS, makePerson } from './people.js';
+import { createCarousel } from './rides/carousel.js';
 import { loadSlot } from './slots.js';
 import { clamp, lerp, smooth, turnToward } from './util.js';
 import { BOUNDS, CASTLE, PLAZA, buildWorld } from './world.js';
@@ -199,6 +200,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   hud.className = 'hud hidden';
   hud.innerHTML = `
     <div class="pill keys"><span class="star">★</span><span class="count"></span></div>
+    <div class="pill stamps"><span class="ticket">🎟</span><span class="rides"></span></div>
+    <button class="board"></button>
     <div class="buttons">
       <button class="round sky" aria-label="Day or night"></button>
       <button class="round mute" aria-label="Sound"></button>
@@ -217,6 +220,18 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   const showMute = () => {
     muteEl.textContent = audio.isMuted() ? '\u{1F507}' : '\u{1F50A}';
   };
+  // ---- rides ----
+  const rides = [createCarousel({ scene, world })];
+  const stamps = JSON.parse(localStorage.getItem('omft.rides') || '{}');
+  const ridesEl = hud.querySelector('.rides');
+  const boardEl = hud.querySelector('.board');
+  const showStamps = () => {
+    const total = Object.values(stamps).reduce((sum, n) => sum + n, 0);
+    ridesEl.textContent = String(total);
+    hud.querySelector('.stamps').style.display = total ? '' : 'none';
+  };
+  const riding = { ride: null, since: 0, near: null };
+  showStamps();
   showCount();
   showMute();
   let toastTimer = 0;
@@ -344,6 +359,53 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   });
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
+  // ---- getting on and off rides ----
+  const rideContext = { people, hero, audio, burst };
+  function startRide(ride) {
+    if (mode.name !== 'play' || riding.ride) return;
+    audio.unlock();
+    riding.ride = ride;
+    riding.since = time;
+    mode.name = 'ride';
+    boardEl.classList.remove('show');
+    people.forEach((person) => burst(person.root.position.x, person.height * 0.6, person.root.position.z, 14, { speed: 2.5, size: 0.3, span: 0.7 }));
+    ride.begin(rideContext);
+    audio.bell();
+    audio.setTempo(1.3);
+    toast(`${ride.icon} ${ride.name}! Tap the wand to wave.`, 3.5);
+  }
+  function finishRide() {
+    const ride = riding.ride;
+    ride.end(rideContext);
+    riding.ride = null;
+    riding.near = null; // so the board button comes back if she is still by the gate
+    audio.setTempo(1);
+    // Everyone steps off at the ride's exit, facing the way it says.
+    const { x: ex, z: ez, yaw } = ride.exit;
+    people.forEach((person, i) => {
+      const side = [0, -1.1, 1.1, 0][i] || 0;
+      const back = [0, 0.9, 0.9, 1.8][i] || 0;
+      person.root.position.set(ex - Math.sin(yaw) * back + Math.cos(yaw) * side, 0, ez - Math.cos(yaw) * back - Math.sin(yaw) * side);
+      person.heading = yaw;
+      person.root.rotation.y = yaw;
+      person.cheer();
+    });
+    trail.length = 0;
+    for (let i = 0; i < 60; i += 1) trail.push({ x: ex - Math.sin(yaw) * i * 0.2, z: ez - Math.cos(yaw) * i * 0.2 });
+    view.yaw = yaw;
+    stamps[ride.id] = (stamps[ride.id] || 0) + 1;
+    localStorage.setItem('omft.rides', JSON.stringify(stamps));
+    showStamps();
+    audio.fanfare();
+    burst(hero.root.position.x, 1.4, hero.root.position.z, 50, { speed: 4.5, size: 0.42, span: 1.2, up: 2.4 });
+    toast(`${ride.icon} You earned a ${ride.name} stamp!`, 4);
+    mode.name = 'play';
+    mode.since = time;
+  }
+  boardEl.addEventListener('click', () => {
+    if (riding.near) startRide(riding.near);
+  });
+
   // ---- input ----
   const input = createInput(canvas, ui);
   const unlock = () => audio.unlock();
@@ -410,7 +472,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   function update(dt) {
     time += dt;
     const playing = mode.name === 'play';
-    const move = playing ? input.read() : { x: 0, y: 0, gamepad: false };
+    const pressed = input.read();
+    const move = playing ? pressed : { x: 0, y: 0, action: false, gamepad: pressed.gamepad };
+    if (mode.name === 'title' && pressed.gamepad && pressed.action) startPlaying();
     const strength = Math.min(1, Math.hypot(move.x, move.y));
     const forward = { x: Math.sin(view.yaw), z: Math.cos(view.yaw) };
     const right = { x: -Math.cos(view.yaw), z: Math.sin(view.yaw) };
@@ -449,8 +513,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     hero.root.rotation.y = hero.heading;
     hero.update(dt, strength > 0.08 ? speed : 0, camera);
 
-    // The others follow in a line along her trail.
-    for (let i = 1; i < people.length; i += 1) {
+    // The others follow in a line along her trail (not while on a ride).
+    for (let i = 1; i < people.length && !riding.ride; i += 1) {
       const follower = people[i];
       // Two walk either side and one tucks in behind, so the hero is never hidden.
       const [back, side] = [[5, -1.05], [5, 1.05], [9, 0]][i - 1];
@@ -468,6 +532,24 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       }
       follower.root.rotation.y = follower.heading;
       follower.update(dt, followerSpeed, camera);
+    }
+
+    // Rides: a board button near a gate, and the ride itself.
+    for (const ride of rides) ride.idle(time, Boolean(riding.ride));
+    if (riding.ride) {
+      const ride = riding.ride;
+      const t = time - riding.since;
+      ride.update(dt, t, rideContext);
+      for (let i = 1; i < people.length; i += 1) people[i].update(dt, 0, camera);
+      if (t >= ride.seconds) finishRide();
+    } else if (playing) {
+      const near = rides.find((ride) => Math.hypot(hp.x - ride.gate.x, hp.z - ride.gate.z) < 3) || null;
+      if (near !== riding.near) {
+        riding.near = near;
+        boardEl.classList.toggle('show', Boolean(near));
+        if (near) boardEl.textContent = `${near.icon} Ride!`;
+      }
+      if (near && move.action) startRide(near);
     }
 
     // Star Keys
@@ -542,7 +624,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
 
     if (playing && !greeted && time - mode.since > 0.8) {
       greeted = true;
-      toast(move.gamepad ? 'Use the stick to walk. Find the golden Star Keys!' : 'Touch and drag to walk. Find the golden Star Keys!', 5);
+      toast(move.gamepad ? 'Use the stick to walk. Find the Star Keys and ride the carousel!' : 'Touch and drag to walk. Find the Star Keys and ride the carousel!', 6);
     }
 
     world.update(time, dt);
@@ -554,6 +636,11 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     if (debug.shot) {
       camera.position.fromArray(debug.shot.from);
       look.fromArray(debug.shot.to);
+    } else if (riding.ride) {
+      riding.ride.view(time - riding.since, rideContext, wantPosition, wantLook);
+      const ease = Math.min(1, dt * 3.5);
+      camera.position.lerp(wantPosition, ease);
+      look.lerp(wantLook, ease);
     } else if (mode.name === 'title') {
       // A slow drift in front of the castle.
       const a = Math.sin(time * 0.11) * 0.5;
@@ -620,6 +707,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         mode.name = 'play';
       },
       wand: () => hud.querySelector('.wand').click(),
+      rides,
+      riding,
+      startRide,
       rocket: () => launchRocket(false),
     }),
   };

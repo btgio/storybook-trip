@@ -37,7 +37,7 @@ export function createAudio() {
   let musicGain = null;
   let noise = null;
   let muted = localStorage.getItem('omft.mute') === '1';
-  const music = { on: false, timer: 0, nextTime: 0, step: 0 };
+  const music = { on: false, timer: 0, nextTime: 0, step: 0, tempo: 1 };
 
   function unlock() {
     if (!context) {
@@ -107,7 +107,7 @@ export function createAudio() {
         bell(pitch(melody), t, 0.26, 0.9 + held * 0.6);
       }
       music.step += 1;
-      music.nextTime += BEAT;
+      music.nextTime += BEAT / music.tempo;
     }
   }
 
@@ -127,6 +127,19 @@ export function createAudio() {
     if (context.state === 'suspended') context.resume();
     if (music.on) music.nextTime = context.currentTime + 0.15;
   }
+
+  // 1 is the usual pace; rides play the tune faster.
+  function setTempo(value) {
+    music.tempo = value;
+  }
+
+  // Ding ding: the ride is starting.
+  const rideBell = () => {
+    [0, 0.28].forEach((start) => {
+      tone(1568, start, 0.9, 'sine', 0.3);
+      tone(3136, start, 0.5, 'sine', 0.1);
+    });
+  };
 
   const chime = (step = 0) => {
     const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5, 1567.98, 1760, 2093, 2349.32];
@@ -191,5 +204,5 @@ export function createAudio() {
     if (master) master.gain.value = muted ? 0 : 0.5;
   }
 
-  return { unlock, startMusic, resume, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
+  return { unlock, startMusic, resume, setTempo, bell: rideBell, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
 }

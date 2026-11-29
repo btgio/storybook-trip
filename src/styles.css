@@ -356,3 +356,40 @@ body {
   font-size: 16px;
   color: #7a675c;
 }
+
+/* ---- rides ---- */
+.hud .pill.stamps {
+  top: calc(92px + env(safe-area-inset-top));
+  font-size: 26px;
+  padding: 8px 20px 8px 14px;
+}
+.hud .ticket {
+  font-size: 28px;
+  line-height: 1;
+}
+.board {
+  position: absolute;
+  left: 50%;
+  bottom: calc(46px + env(safe-area-inset-bottom));
+  transform: translate(-50%, 220%);
+  min-width: 300px;
+  padding: 22px 54px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff9ab0, #e8607a);
+  box-shadow: 0 10px 0 #b23a55, 0 0 40px rgba(255, 170, 190, 0.85), 0 18px 28px rgba(59, 47, 42, 0.4);
+  font: inherit;
+  font-size: 44px;
+  font-weight: 800;
+  color: #fffaf0;
+  pointer-events: none;
+  transition: transform 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.board.show {
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+.board.show:active {
+  transform: translate(-50%, 6px);
+  box-shadow: 0 4px 0 #b23a55, 0 0 40px rgba(255, 170, 190, 0.85);
+}

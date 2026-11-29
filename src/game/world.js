@@ -455,11 +455,11 @@ export async function buildWorld(scene, loader, base = './models') {
         horse.add(leg);
       }
       horse.position.y = 1.9;
-      horse.rotation.y = Math.PI / 2; // nose along the direction of travel
+      horse.rotation.y = Math.PI; // nose along the direction of travel
       seat.add(pole, horse);
       seat.position.set(Math.cos(a) * 3.7, 0, -Math.sin(a) * 3.7);
       seat.rotation.y = a;
-      seat.userData = { horse, phase: i * 1.9 };
+      seat.userData = { horse, pole, phase: i * 1.9 };
       ring.add(seat);
     }
     carousel.add(ring);
@@ -761,6 +761,8 @@ export async function buildWorld(scene, loader, base = './models') {
   scene.add(dust.points);
   night.fades.push((k) => dust.setStrength(k));
 
+  const spin = { speed: 0.45, target: 0.45 }; // the carousel, in turns of angle per second
+
   function setNight(level) {
     if (Math.abs(level - night.level) < 0.0005 && level !== 0 && level !== 1) return;
     night.level = level;
@@ -781,7 +783,8 @@ export async function buildWorld(scene, loader, base = './models') {
     }
     for (const spinner of animated.spinners) spinner.object.rotation[spinner.axis] += spinner.speed * dt;
     const ring = carousel.userData.ring;
-    ring.rotation.y += dt * 0.45;
+    spin.speed += (spin.target - spin.speed) * Math.min(1, dt * 0.9);
+    ring.rotation.y += dt * spin.speed;
     for (const seat of ring.children) seat.userData.horse.position.y = 1.9 + Math.sin(time * 2 + seat.userData.phase) * 0.35;
     for (const cloud of clouds) {
       cloud.position.x += cloud.userData.drift * dt;
@@ -807,6 +810,14 @@ export async function buildWorld(scene, loader, base = './models') {
     blocked,
     usesRealCastle: Boolean(castleFile),
     castleKind: castleFile ? 'yours' : builtCastle ? 'built' : 'box',
-    carousel: { x: carousel.position.x, z: carousel.position.z },
+    carousel: {
+      x: carousel.position.x,
+      z: carousel.position.z,
+      ring: carousel.userData.ring,
+      seats: carousel.userData.ring.children,
+      setSpeed: (value) => {
+        spin.target = value;
+      },
+    },
   };
 }

@@ -64,6 +64,12 @@ a small model shipped with the game (`public/vendor/selfie/`); if that cannot ru
 head-shaped outline is used. The saved value is JSON text: the square photo and its shape.
 The content security policy allows scripts and WebAssembly from the game's own address only.
 
+**D-016 Ride contract.** A ride is one file in `src/game/rides/` that returns a plain object:
+`id`, `name`, `icon`, `gate`, `exit`, `seconds`, `idle`, `begin`, `update`, `view`, `end`
+(documented at the top of `rides/carousel.js`). The game owns the board button, the ride
+camera blend, putting the family back, and the stamp. Ride counts are kept in
+`localStorage` under `omft.rides`.
+
 ## Proposed
 
 (none)

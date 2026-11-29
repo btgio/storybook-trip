@@ -108,6 +108,27 @@ if (want('carousel')) {
   await snap('carousel-night');
   await night(0);
 }
+if (want('ride')) {
+  await shot(null, null);
+  await page.evaluate(() => {
+    const g = window.__game.debug;
+    const ride = g.rides[0];
+    g.hero.root.position.set(ride.gate.x + 0.5, 0, ride.gate.z);
+  });
+  await snap('ride-gate', 2500);
+  await page.click('.board', { force: true });
+  await snap('ride-1', 5000);
+  await page.evaluate(() => window.__game.debug.wand());
+  await snap('ride-2', 4000);
+  await night(1);
+  await snap('ride-night', 3000);
+  await night(0);
+  // Skip ahead to the last few seconds; a software renderer runs the game slowly.
+  await page.evaluate(() => { window.__game.debug.riding.since -= 26; });
+  await page.waitForFunction(() => !window.__game.debug.riding.ride, null, { timeout: 240000 });
+  await snap('ride-after', 1500);
+  console.log('stamps:', await page.evaluate(() => localStorage.getItem('omft.rides')));
+}
 if (want('walk')) {
   await shot(null, null);
   await page.keyboard.down('ArrowUp');

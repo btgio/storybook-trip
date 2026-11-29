@@ -1,6 +1,7 @@
 // Movement input: one answer for touch, keyboard and gamepad.
 //
-// read() returns { x, y } from -1 to 1, where y is "forward" and x is "right".
+// read() returns { x, y } from -1 to 1, where y is "forward" and x is "right",
+// plus `action` (true once per press of the main button).
 // Touch: press anywhere and drag, like a thumb stick that appears under the
 // finger. Keyboard: arrows or WASD. Gamepad: left stick or D-pad.
 
@@ -11,6 +12,8 @@ export function createInput(surface, ui) {
   const stick = { active: false, id: null, ox: 0, oy: 0, x: 0, y: 0 };
   const keys = new Set();
   let gamepadSeen = false;
+  let actionHeld = false;
+  let actionQueued = false;
 
   const base = document.createElement('div');
   base.className = 'stick-base';
@@ -60,7 +63,10 @@ export function createInput(surface, ui) {
   surface.addEventListener('pointerup', release);
   surface.addEventListener('pointercancel', release);
 
-  window.addEventListener('keydown', (event) => keys.add(event.code));
+  window.addEventListener('keydown', (event) => {
+    keys.add(event.code);
+    if ((event.code === 'Enter' || event.code === 'Space') && !event.repeat) actionQueued = true;
+  });
   window.addEventListener('keyup', (event) => keys.delete(event.code));
   window.addEventListener('blur', () => keys.clear());
 
@@ -72,6 +78,7 @@ export function createInput(surface, ui) {
     if (keys.has('ArrowUp') || keys.has('KeyW')) y += 1;
     if (keys.has('ArrowDown') || keys.has('KeyS')) y -= 1;
 
+    let padAction = false;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const pad of pads) {
       if (!pad || !pad.connected) continue;
@@ -83,6 +90,7 @@ export function createInput(surface, ui) {
         y -= ay;
       }
       const b = pad.buttons;
+      padAction = padAction || Boolean(b[0]?.pressed || b[1]?.pressed);
       if (b[14]?.pressed) x -= 1;
       if (b[15]?.pressed) x += 1;
       if (b[12]?.pressed) y += 1;
@@ -94,7 +102,11 @@ export function createInput(surface, ui) {
       x /= length;
       y /= length;
     }
-    return { x, y, gamepad: gamepadSeen };
+    // `action` is true once per press of Enter, Space or a main gamepad button.
+    const action = actionQueued || (padAction && !actionHeld);
+    actionQueued = false;
+    actionHeld = padAction;
+    return { x, y, action, gamepad: gamepadSeen };
   }
 
   return { read };

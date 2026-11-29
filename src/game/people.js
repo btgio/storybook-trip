@@ -119,7 +119,7 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
   const face = { patch: null, ownFace: false };
   let kitHead = null;
   let mixer = null;
-  const actions = { idle: null, walk: null, run: null, cheer: null };
+  const actions = { idle: null, walk: null, run: null, cheer: null, sit: null };
   const isModel = Boolean(gltf);
   const isKit = !gltf && Boolean(kit && look);
   let clips = [];
@@ -204,8 +204,9 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
     actions.walk = use(find(/^walking_a$/i) || find(/walk/i));
     actions.run = use(find(/^running_a$/i) || find(/run/i));
     actions.cheer = use(find(/cheer/i) || find(/jump/i));
+    actions.sit = use(find(/sit_chair_idle/i) || find(/sit.*idle/i));
     if (!actions.walk) actions.walk = actions.run;
-    for (const key of ['idle', 'walk', 'run']) {
+    for (const key of ['idle', 'walk', 'run', 'sit']) {
       const action = actions[key];
       if (action && !action.isRunning()) {
         action.play();
@@ -218,7 +219,7 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
     }
   }
 
-  const state = { phase: Math.random() * 6, moving: 0, cheer: 0, cheerLength: 1, hop: 0 };
+  const state = { phase: Math.random() * 6, moving: 0, cheer: 0, cheerLength: 1, hop: 0, sitting: false, seated: 0 };
   const hasWalk = Boolean(mixer && actions.walk);
 
   // Shows or hides the cartoon head. Hidden, it still casts its shadow.
@@ -276,6 +277,11 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
   const parentTurn = new THREE.Quaternion();
   const bonePlace = new THREE.Vector3();
 
+  // Sitting down for a ride, or standing up again.
+  function sit(on) {
+    state.sitting = on;
+  }
+
   function update(dt, speed, camera = null) {
     const target = speed > 0.2 ? 1 : 0;
     state.moving += (target - state.moving) * Math.min(1, dt * 8);
@@ -289,7 +295,11 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
         cheering = Math.min(smooth(0, 0.15, t), smooth(0, 0.2, state.cheer));
       }
       const running = actions.run && actions.run !== actions.walk ? smooth(2.4, 3.8, speed * (1.7 / Math.max(height, 0.9)) ** 0.5) : 0;
-      const rest = 1 - cheering;
+      state.seated += ((state.sitting && actions.sit ? 1 : 0) - state.seated) * Math.min(1, dt * 6);
+      // Cheering while seated is only half a cheer, so the rider stays on the horse.
+      if (state.seated > 0.5) cheering *= 0.55;
+      const rest = (1 - cheering) * (1 - state.seated);
+      if (actions.sit) actions.sit.setEffectiveWeight(state.seated * (1 - cheering));
       if (actions.idle) actions.idle.setEffectiveWeight((hasWalk ? 1 - state.moving : 1) * rest);
       if (actions.walk) actions.walk.setEffectiveWeight(state.moving * (1 - running) * rest);
       if (actions.run && actions.run !== actions.walk) actions.run.setEffectiveWeight(state.moving * running * rest);
@@ -326,5 +336,5 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
     }
   }
 
-  return { id, root, height, setFace, setShade, update, cheer, isModel, isKit };
+  return { id, root, height, setFace, setShade, update, cheer, sit, isModel, isKit };
 }
