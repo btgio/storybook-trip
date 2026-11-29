@@ -14,3 +14,4 @@ dist/
 *.mov
 *.m4v
 family-backup-*.json
+clips/
