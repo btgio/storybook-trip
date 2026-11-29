@@ -25,18 +25,20 @@ const PINK = { h: 328, s: 0.78, base: 0.52, gain: 0.42 };
 const TEAL = { h: 186, s: 0.55, base: 0.2, gain: 0.6, from: [215, 320] };
 
 // How each family member is dressed when no model has been dropped in.
+// `head` is the height of the photo head in metres. They are big on purpose,
+// bobblehead style, so faces read clearly from the walking camera.
 export const LOOKS = {
   marella: {
-    kit: 'Rogue', hide: /Cape/, cloth: ICE, hair: { h: 28, s: 0.5, gain: 0.95 }, bareArms: true,
+    head: 1.0, kit: 'Rogue', hide: /Cape/, cloth: ICE, hair: { h: 28, s: 0.5, gain: 0.95 }, bareArms: true,
     skirt: { top: '#8fd6f2', hem: '#ffffff', pattern: 'snow', length: 0.27, flare: 0.3 }, tiara: true,
   },
   mama: {
-    kit: 'Rogue', hide: /Cape/, cloth: ROSE, hair: { h: 22, s: 0.4, gain: 0.5 }, bareArms: true,
+    head: 1.26, kit: 'Rogue', hide: /Cape/, cloth: ROSE, hair: { h: 22, s: 0.4, gain: 0.5 }, bareArms: true,
     skirt: { top: '#d9566b', hem: '#fff3ea', pattern: 'dots', length: 0.3, flare: 0.27 },
   },
-  papa: { kit: 'Mage', hide: /Hat|Cape/, cloth: TEAL },
+  papa: { head: 1.32, kit: 'Mage', hide: /Hat|Cape/, cloth: TEAL },
   naenae: {
-    kit: 'Rogue', hide: /Cape/, cloth: PINK, hair: { h: 32, s: 0.55, gain: 1.1 }, bareArms: true,
+    head: 0.9, kit: 'Rogue', hide: /Cape/, cloth: PINK, hair: { h: 32, s: 0.55, gain: 1.1 }, bareArms: true,
     skirt: { top: '#f58fc0', hem: '#ffffff', pattern: 'dots', length: 0.2, flare: 0.3 }, bow: '#ff6fae',
   },
 };
@@ -154,13 +156,14 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
     kitHead = { meshes: made.headMeshes, bone: made.bones.head, rig: new THREE.Group(), card: null, extras: [], rest: new THREE.Vector3(), wearing: false };
     if (kitHead.bone) kitHead.bone.getWorldPosition(kitHead.rest);
     pivot.add(kitHead.rig);
-    // The photo head is a little bigger than the cartoon one, bobblehead style,
+    // The photo head is much bigger than the cartoon one, bobblehead style,
     // and sits just in front of the neck so the collar never hides the chin.
-    const CARD = 1.24; // height in pack units (the cartoon head is about 1.1)
-    kitHead.card = makeHeadCard(CARD * s);
+    const size = look.head || 1.24 * s; // metres
+    kitHead.card = makeHeadCard(size);
     kitHead.card.position.set(0, 0, 0.3 * s);
     kitHead.rig.add(kitHead.card);
-    kitHead.center = at(0, 1.2 + CARD * 0.47, 0); // chin rests about on the collar
+    kitHead.center = at(0, 1.2, 0); // chin rests about on the collar
+    kitHead.center.y += size * 0.45;
     if (look.skirt && made.bones.hips) {
       const skirt = makeSkirt(height, look.skirt);
       const hips = made.bones.hips.getWorldPosition(new THREE.Vector3());
@@ -170,18 +173,19 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
     }
     // A tiara or bow has two places: on the cartoon head (pinned to the head
     // bone), or on top of the photo head (pinned to the card).
-    const addExtra = (object, onCartoon, onCard) => {
+    const addExtra = (object, onCartoon, onCard, cardScale) => {
       object.position.copy(onCartoon);
       pivot.add(object);
       if (kitHead.bone) kitHead.bone.attach(object);
       kitHead.extras.push({
         object,
         cartoon: { position: object.position.clone(), quaternion: object.quaternion.clone(), scale: object.scale.clone() },
-        card: onCard.multiplyScalar(s),
+        card: onCard,
+        cardScale,
       });
     };
-    if (look.tiara) addExtra(makeTiara(height), at(0, 2.04, 0.14), new THREE.Vector3(0, CARD * 0.3, 0.34));
-    if (look.bow) addExtra(makeBow(height, look.bow), at(0.3, 2.14, 0.12), new THREE.Vector3(CARD * 0.24, CARD * 0.4, 0.34));
+    if (look.tiara) addExtra(makeTiara(height), at(0, 2.04, 0.14), new THREE.Vector3(0, size * 0.3, 0.34 * s), (size * 0.42) / (height * 0.26));
+    if (look.bow) addExtra(makeBow(height, look.bow), at(0.3, 2.14, 0.12), new THREE.Vector3(size * 0.22, size * 0.38, 0.34 * s), (size * 0.34) / (height * 0.24));
     clips = kit.animations || [];
     animated = made.model;
   } else {
@@ -229,7 +233,7 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
         kitHead.rig.add(extra.object);
         extra.object.position.copy(extra.card);
         extra.object.quaternion.identity();
-        extra.object.scale.setScalar(1.15);
+        extra.object.scale.setScalar(extra.cardScale);
       } else if (kitHead.bone) {
         kitHead.bone.add(extra.object);
         extra.object.position.copy(extra.cartoon.position);
