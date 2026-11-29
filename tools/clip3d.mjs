@@ -9,8 +9,8 @@
 import { build } from 'esbuild';
 import { spawn } from 'node:child_process';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 
 const require = createRequire('/opt/npm-tools/node_modules/');
@@ -23,12 +23,17 @@ const OUT = 'clips';
 
 const args = process.argv.slice(2);
 const mode = args[0];
-const facePath = (args.find((a) => a.startsWith('--papa-face=')) || '').split('=')[1];
+const option = (name) => (args.find((a) => a.startsWith(`--${name}=`)) || '').split('=')[1];
+const facePath = option('papa-face');
+const sceneName = option('scene') || 'look3d';
+const assetsRoot = option('assets') || '/home/claude/assets-src';
+const sceneOptions = option('options') ? JSON.parse(option('options')) : null;
+const label = sceneName === 'look3d' ? '3d' : sceneName;
 const times = args.slice(1).filter((a) => !a.startsWith('--')).map(Number);
 
 await mkdir(OUT, { recursive: true });
 const bundle = await build({
-  entryPoints: ['experiments/look3d/entry.js'],
+  entryPoints: [`experiments/${sceneName === 'look3d' ? 'look3d' : `look3d-${sceneName}`}/entry.js`],
   bundle: true,
   format: 'iife',
   minify: true,
@@ -37,8 +42,35 @@ const bundle = await build({
 });
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head>
 <body><canvas id="stage" width="${WIDTH}" height="${HEIGHT}"></canvas><script>${bundle.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;
-const pagePath = path.resolve(OUT, 'look3d.html');
-await writeFile(pagePath, html);
+// A local server: the page at /, model packs under /assets/. Nothing leaves this machine.
+const ASSETS = {
+  '/assets/hex/': path.join(assetsRoot, 'KayKit-Medieval-Hexagon-Pack-1.0/addons/kaykit_medieval_hexagon_pack/Assets/gltf/'),
+  '/assets/chars/': path.join(assetsRoot, 'KayKit-Character-Pack-Adventures-1.0/addons/kaykit_character_pack_adventures/Characters/gltf/'),
+};
+const TYPES = { '.gltf': 'model/gltf+json', '.glb': 'model/gltf-binary', '.bin': 'application/octet-stream', '.png': 'image/png', '.jpg': 'image/jpeg' };
+const server = createServer(async (req, res) => {
+  const url = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+  if (url === '/') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html);
+    return;
+  }
+  for (const [prefix, dir] of Object.entries(ASSETS)) {
+    if (!url.startsWith(prefix)) continue;
+    const file = path.join(dir, url.slice(prefix.length));
+    if (!file.startsWith(dir)) break;
+    try {
+      const body = await readFile(file);
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' }).end(body);
+    } catch {
+      console.log(`missing asset: ${url}`);
+      res.writeHead(404).end();
+    }
+    return;
+  }
+  res.writeHead(404).end();
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const pageUrl = `http://127.0.0.1:${server.address().port}/`;
 console.log(`bundle ${(bundle.outputFiles[0].text.length / 1024).toFixed(0)} KB`);
 
 const browser = await chromium.launch({
@@ -58,7 +90,12 @@ if (facePath) {
     window.__PAPA_FACE = url;
   }, `data:${type};base64,${bytes.toString('base64')}`);
 }
-await page.goto(pathToFileURL(pagePath).href);
+if (sceneOptions) {
+  await page.addInitScript((value) => {
+    window.__SCENE_OPTIONS = value;
+  }, sceneOptions);
+}
+await page.goto(pageUrl);
 await page.evaluate(() => window.__ready);
 const seconds = await page.evaluate(() => window.__clipSeconds);
 
@@ -73,13 +110,13 @@ const frame = async (t) => {
 if (mode === 'stills') {
   for (const t of times) {
     const started = Date.now();
-    const file = path.join(OUT, `3d-${t.toFixed(2)}.jpg`);
+    const file = path.join(OUT, `${label}-${t.toFixed(2)}.jpg`);
     await writeFile(file, await frame(t));
     console.log(`${file}  (${Date.now() - started} ms)`);
   }
 } else if (mode === 'video') {
-  const temp = path.join(OUT, 'castle-hub-3d.partial.mp4');
-  const final = path.join(OUT, 'castle-hub-3d.mp4');
+  const temp = path.join(OUT, `castle-hub-${label}.partial.mp4`);
+  const final = path.join(OUT, `castle-hub-${label}.mp4`);
   const ffmpeg = spawn(
     'ffmpeg',
     ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', 'pipe:0',
@@ -104,3 +141,4 @@ if (mode === 'stills') {
   console.log('usage: node tools/clip3d.mjs stills <seconds...> | video  [--papa-face=/path]');
 }
 await browser.close();
+server.close();
