@@ -1,9 +1,43 @@
-// Tiny synthesized sounds. No audio files.
+// Sounds and music, all made here with the iPad's synthesizer. No audio files.
+// The tune is an original music-box waltz written for this game.
+
+const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+// 'E5' -> frequency in hertz
+function pitch(name) {
+  const semis = NOTE[name[0]] + (name[1] === '#' ? 1 : 0);
+  const octave = Number(name[name.length - 1]);
+  return 440 * 2 ** ((semis - 9) / 12 + (octave - 4));
+}
+
+// One bar per row: [chord root for the bass, the two chord notes that answer it, melody on beats 1 2 3].
+// A dash holds the note before it.
+const WALTZ = [
+  ['C3', ['E4', 'G4'], ['E5', 'G5', 'C6']],
+  ['C3', ['E4', 'G4'], ['B5', '-', 'G5']],
+  ['F3', ['F4', 'A4'], ['A5', 'C6', 'F6']],
+  ['C3', ['E4', 'G4'], ['E6', '-', 'C6']],
+  ['A2', ['E4', 'A4'], ['C6', 'B5', 'A5']],
+  ['D3', ['F4', 'A4'], ['F5', 'A5', 'D6']],
+  ['G2', ['D4', 'G4'], ['B5', '-', 'D6']],
+  ['G2', ['D4', 'F4'], ['G5', '-', '-']],
+  ['C3', ['E4', 'G4'], ['E5', 'G5', 'C6']],
+  ['C3', ['E4', 'G4'], ['D6', 'E6', 'G6']],
+  ['F3', ['F4', 'A4'], ['F6', '-', 'A5']],
+  ['F3', ['F4', 'A4'], ['C6', '-', 'F5']],
+  ['C3', ['E4', 'G4'], ['E5', 'G5', 'C6']],
+  ['G2', ['D4', 'F4'], ['B5', 'D6', 'B5']],
+  ['C3', ['E4', 'G4'], ['C6', '-', '-']],
+  ['C3', ['E4', 'G4'], ['G5', '-', '-']],
+];
+const BEAT = 0.46; // seconds
 
 export function createAudio() {
   let context = null;
   let master = null;
+  let musicGain = null;
+  let noise = null;
   let muted = localStorage.getItem('omft.mute') === '1';
+  const music = { on: false, timer: 0, nextTime: 0, step: 0 };
 
   function unlock() {
     if (!context) {
@@ -15,6 +49,13 @@ export function createAudio() {
       master.gain.value = muted ? 0 : 0.5;
       master.connect(limiter);
       limiter.connect(context.destination);
+      musicGain = context.createGain();
+      musicGain.gain.value = 0.55;
+      musicGain.connect(master);
+      // A second of soft hiss, used for firework crackle.
+      noise = context.createBuffer(1, context.sampleRate, context.sampleRate);
+      const data = noise.getChannelData(0);
+      for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
       // Keep playing when the iPad's ringer switch is off, where supported.
       if (navigator.audioSession) {
         try {
@@ -27,20 +68,64 @@ export function createAudio() {
     if (context.state === 'suspended') context.resume();
   }
 
-  function tone(frequency, start, length, type = 'sine', volume = 0.4) {
+  function tone(frequency, start, length, type = 'sine', volume = 0.4, out = master, absolute = false) {
     if (!context) return;
     const osc = context.createOscillator();
     const gain = context.createGain();
     osc.type = type;
     osc.frequency.value = frequency;
-    const t = context.currentTime + start;
+    const t = absolute ? start : context.currentTime + start;
     gain.gain.setValueAtTime(0, t);
-    gain.gain.linearRampToValueAtTime(volume, t + 0.01);
+    gain.gain.linearRampToValueAtTime(volume, t + 0.008);
     gain.gain.exponentialRampToValueAtTime(0.001, t + length);
     osc.connect(gain);
-    gain.connect(master);
+    gain.connect(out);
     osc.start(t);
     osc.stop(t + length + 0.05);
+  }
+
+  // A music-box note: a clear bell with a quiet shimmer above it.
+  function bell(frequency, t, volume = 0.3, length = 1.5) {
+    tone(frequency, t, length, 'sine', volume, musicGain, true);
+    tone(frequency * 3.01, t, length * 0.35, 'sine', volume * 0.22, musicGain, true);
+    tone(frequency * 2, t, length * 0.6, 'triangle', volume * 0.12, musicGain, true);
+  }
+
+  function scheduleMusic() {
+    if (!context || !music.on) return;
+    // Queue every beat that starts in the next little while.
+    while (music.nextTime < context.currentTime + 0.5) {
+      const bar = WALTZ[Math.floor(music.step / 3) % WALTZ.length];
+      const beat = music.step % 3;
+      const t = Math.max(music.nextTime, context.currentTime + 0.02);
+      if (beat === 0) tone(pitch(bar[0]), t, 1.2, 'triangle', 0.2, musicGain, true);
+      else for (const name of bar[1]) bell(pitch(name), t, 0.07, 0.7);
+      const melody = bar[2][beat];
+      if (melody !== '-') {
+        let held = 1;
+        while (beat + held < 3 && bar[2][beat + held] === '-') held += 1;
+        bell(pitch(melody), t, 0.26, 0.9 + held * 0.6);
+      }
+      music.step += 1;
+      music.nextTime += BEAT;
+    }
+  }
+
+  function startMusic() {
+    unlock();
+    if (!context || music.on) return;
+    music.on = true;
+    music.nextTime = context.currentTime + 0.15;
+    music.timer = setInterval(scheduleMusic, 120);
+    scheduleMusic();
+  }
+
+  // The iPad pauses timers when the game is put away. Start the beat afresh
+  // on return so the tune does not rush to catch up.
+  function resume() {
+    if (!context) return;
+    if (context.state === 'suspended') context.resume();
+    if (music.on) music.nextTime = context.currentTime + 0.15;
   }
 
   const chime = (step = 0) => {
@@ -51,13 +136,54 @@ export function createAudio() {
     tone(f * 2, 0.16, 0.7, 'sine', 0.2);
   };
 
-  const boom = () => {
-    tone(90, 0, 0.5, 'sine', 0.5);
-    tone(1400 + Math.random() * 800, 0.05, 0.35, 'triangle', 0.12);
-    tone(2200 + Math.random() * 900, 0.12, 0.3, 'sine', 0.08);
+  // A quick glittery run of notes, for the wand.
+  const sparkle = () => {
+    const base = 1318.5;
+    [0, 4, 7, 12, 16].forEach((semis, i) => tone(base * 2 ** (semis / 12), i * 0.05, 0.4, 'sine', 0.16));
   };
 
-  const fanfare = () => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.14, 0.6, 'triangle', 0.35));
+  function crackle(start, length, volume) {
+    if (!context || !noise) return;
+    const source = context.createBufferSource();
+    source.buffer = noise;
+    const filter = context.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 2600;
+    const gain = context.createGain();
+    const t = context.currentTime + start;
+    gain.gain.setValueAtTime(volume, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+    source.start(t, Math.random() * 0.4, length + 0.05);
+  }
+
+  // A soft, far-away firework: never a bang.
+  const boom = () => {
+    tone(84, 0, 0.6, 'sine', 0.34);
+    tone(126, 0, 0.3, 'sine', 0.14);
+    crackle(0.05, 0.7, 0.07);
+  };
+
+  const whoosh = () => {
+    if (!context) return;
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+    const t = context.currentTime;
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(500, t);
+    osc.frequency.exponentialRampToValueAtTime(1500, t + 0.7);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(0.05, t + 0.2);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.75);
+    osc.connect(gain);
+    gain.connect(master);
+    osc.start(t);
+    osc.stop(t + 0.8);
+  };
+
+  const fanfare = () => [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(f, i * 0.13, 0.7, 'triangle', 0.3));
 
   function setMuted(value) {
     muted = value;
@@ -65,5 +191,5 @@ export function createAudio() {
     if (master) master.gain.value = muted ? 0 : 0.5;
   }
 
-  return { unlock, chime, boom, fanfare, setMuted, isMuted: () => muted };
+  return { unlock, startMusic, resume, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
 }

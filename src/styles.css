@@ -231,3 +231,122 @@ body {
   gap: 12px;
   margin-top: 22px;
 }
+
+/* ---- title screen ---- */
+.title {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(5vh + env(safe-area-inset-top)) 24px calc(9vh + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  pointer-events: auto;
+  transition: opacity 0.8s ease;
+  background: radial-gradient(ellipse at 50% 0%, rgba(20, 14, 60, 0.55), rgba(20, 14, 60, 0) 60%);
+}
+.title.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+.title .words {
+  text-align: center;
+  font-weight: 800;
+  line-height: 1;
+  filter: drop-shadow(0 6px 0 rgba(60, 20, 90, 0.55)) drop-shadow(0 0 26px rgba(255, 214, 120, 0.55));
+}
+.title .small {
+  font-size: min(7vw, 9vh);
+  letter-spacing: 0.04em;
+  color: #fff6dc;
+}
+.title .big {
+  margin-top: 0.06em;
+  font-size: min(13vw, 17vh);
+  background: linear-gradient(180deg, #fff3b0 10%, #ffd24a 48%, #f29a1d 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 2px rgba(255, 250, 230, 0.55);
+}
+.title .play {
+  min-width: 280px;
+  padding: 20px 60px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe48a, #ffc23d);
+  box-shadow: 0 10px 0 #c98212, 0 0 44px rgba(255, 214, 120, 0.8), 0 18px 30px rgba(20, 10, 50, 0.5);
+  font: inherit;
+  font-size: 46px;
+  font-weight: 800;
+  color: #6a3a00;
+  animation: breathe 1.8s ease-in-out infinite;
+}
+.title .play:active {
+  transform: translateY(6px);
+  box-shadow: 0 4px 0 #c98212, 0 0 44px rgba(255, 214, 120, 0.8);
+  animation: none;
+}
+@keyframes breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+.hud.hidden {
+  display: none;
+}
+
+/* ---- the wand ---- */
+.wand {
+  position: absolute;
+  right: calc(26px + env(safe-area-inset-right));
+  bottom: calc(40px + env(safe-area-inset-bottom));
+  width: 112px;
+  height: 112px;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6c9, #ffd24a 55%, #f2a01d);
+  box-shadow: 0 8px 0 #c98212, 0 0 30px rgba(255, 214, 120, 0.85), 0 14px 22px rgba(59, 47, 42, 0.35);
+  font-size: 56px;
+  line-height: 1;
+  pointer-events: auto;
+}
+.wand:active {
+  transform: translateY(6px) scale(0.96);
+  box-shadow: 0 2px 0 #c98212, 0 0 30px rgba(255, 214, 120, 0.85);
+}
+.wand span {
+  display: block;
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+/* ---- lining up a face ---- */
+.adjust .sheet {
+  width: min(520px, 92vw);
+  text-align: center;
+}
+.adjust .crop {
+  display: block;
+  width: min(360px, 70vw, 46vh);
+  height: min(360px, 70vw, 46vh);
+  margin: 0 auto;
+  border-radius: 24px;
+  touch-action: none;
+  background: #e9d9bd;
+}
+.adjust .zoom {
+  display: block;
+  width: min(360px, 70vw);
+  margin: 18px auto 0;
+  height: 36px;
+  accent-color: #f2a81d;
+  touch-action: pan-x;
+  pointer-events: auto;
+}
+.toast {
+  max-width: 86vw;
+  box-sizing: border-box;
+  white-space: normal;
+  text-align: center;
+}

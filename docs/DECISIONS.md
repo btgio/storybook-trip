@@ -44,6 +44,19 @@ libraries. If a usage limit is reached, work pauses and the cut list applies.
 **D-011 The address never changes.** After the gift is installed, the GitHub account
 name, repo name and `/play/` path are frozen. Saved family data belongs to that address.
 
+**D-012 The game is 3D, built from public-domain model packs.** Approved by the owner after
+the 2D look was turned down. Buildings, trees and the family come from KayKit packs (CC0).
+The castle is our own arrangement of pack towers; the carousel, outfits, lights, music and
+effects are made in code. D-001 to D-009 describe the earlier 2D plan and are being rewritten.
+
+**D-013 Model slots.** `public/models/hero.glb`, `castle.glb`, `mama.glb`, `papa.glb` and
+`naenae.glb` replace the built-in versions when present. What goes in them is the owner's
+choice and responsibility. The repo is public.
+
+**D-014 Faces are stored as text.** A face is a 512 px JPEG kept as a data URL string in
+IndexedDB, with localStorage as a spare. (Storing image blobs failed on the test iPad.)
+Photos are opened three different ways before giving up, and shrunk before use.
+
 ## Proposed
 
 (none)

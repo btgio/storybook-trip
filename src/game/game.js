@@ -1,15 +1,17 @@
-// The game: a hero you steer through the park with the family following,
-// a camera that stays behind, golden Star Keys to find, and fireworks over
-// the castle when they are all found.
+// The game: a title screen over the castle at night, then the hero walks the
+// park with the family following, a camera that stays behind, golden Star
+// Keys to find, a wand that throws sparkles, day and night, and fireworks
+// over the castle when every key is found.
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createAudio } from './audio.js';
-import { cropToSquare, faceStore, pickPhoto } from './faces.js';
+import { adjustFace, faceStore, pickPhoto } from './faces.js';
+import { glowUniforms, makeGlow, makeSparkles } from './glow.js';
 import { createInput } from './input.js';
-import { makePerson } from './people.js';
+import { LOOKS, makePerson } from './people.js';
 import { loadSlot } from './slots.js';
-import { clamp, lerp, turnToward } from './util.js';
+import { clamp, lerp, smooth, turnToward } from './util.js';
 import { BOUNDS, CASTLE, PLAZA, buildWorld } from './world.js';
 
 const MODELS = './models';
@@ -21,9 +23,11 @@ const FAMILY = [
 ];
 const KEY_SPOTS = [
   [0, 22], [-5.6, 9], [5.6, -4], [-16, 31], [17, 26], [-19, 2],
-  [20, 6], [-7, -24], [7.5, -29], [-24, -24], [25, -18], [0, -37],
+  [20, 6], [-7, -24], [7.5, -29], [-24, -24], [25, -18], [0, -35],
 ];
 const WALK_SPEED = 4.2;
+const SPARK_TONES = ['#ff5fa2', '#ffb300', '#35c4e8', '#b05cff', '#ff7a3d'].map((tone) => new THREE.Color(tone));
+const FIRE_TONES = ['#ff5a7a', '#ffd24a', '#6fd6ff', '#b98cff', '#7dffb0', '#ff9a4a', '#ffffff'].map((tone) => new THREE.Color(tone));
 
 function starGeometry() {
   const shape = new THREE.Shape();
@@ -51,15 +55,19 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   scene.fog = new THREE.Fog('#d9f0fb', 70, 300);
   const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 1200);
 
-  scene.add(new THREE.HemisphereLight('#eaf6ff', '#9fcf7a', 1.9));
+  // ---- light: one set for day, blended toward moonlight at night ----
+  const hemi = new THREE.HemisphereLight('#eaf6ff', '#9fcf7a', 1.9);
   const sun = new THREE.DirectionalLight('#fff3da', 3.0);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 200 });
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.05;
-  scene.add(sun, sun.target);
-  const sunOffset = new THREE.Vector3(34, 46, 14);
+  const lantern = new THREE.PointLight('#ffd9a0', 0, 16, 1.2); // a warm glow that walks with the family at night
+  scene.add(hemi, sun, sun.target, lantern);
+  const sunOffset = new THREE.Vector3(26, 44, 30);
+  const DAY = { sky: new THREE.Color('#eaf6ff'), ground: new THREE.Color('#9fcf7a'), sun: new THREE.Color('#fff3da'), fog: new THREE.Color('#d9f0fb') };
+  const NIGHT = { sky: new THREE.Color('#8f9cff'), ground: new THREE.Color('#4a3f86'), sun: new THREE.Color('#aebfff'), fog: new THREE.Color('#3a2f6e') };
 
   function resize() {
     const width = window.innerWidth;
@@ -70,6 +78,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     // A tall, narrow screen needs a wider view to keep the family in frame.
     camera.fov = camera.aspect < 1 ? 68 : 50;
     camera.updateProjectionMatrix();
+    // Lets glowing points be sized in metres.
+    glowUniforms.scale.value = (height * renderer.getPixelRatio()) / (2 * Math.tan((camera.fov * Math.PI) / 360));
   }
   window.addEventListener('resize', resize);
   resize();
@@ -81,12 +91,19 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
 
   // ---- family ----
   onProgress('Waking the family…');
+  const kits = new Map();
+  const loadKit = (name) => {
+    if (!kits.has(name)) kits.set(name, loadSlot(loader, `${MODELS}/kit/chars/${name}.glb`));
+    return kits.get(name);
+  };
   const people = [];
   for (const member of FAMILY) {
     const gltf = await loadSlot(loader, `${MODELS}/${member.file}`);
-    const person = await makePerson({ ...member, gltf });
+    const look = LOOKS[member.id];
+    const kit = gltf ? null : await loadKit(look.kit);
+    const person = await makePerson({ ...member, gltf, kit, look });
     person.name = member.name;
-    person.setFace(await faceStore.get(member.id));
+    await person.setFace(await faceStore.get(member.id));
     scene.add(person.root);
     people.push(person);
   }
@@ -103,56 +120,96 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   // ---- Star Keys ----
   const found = new Set(JSON.parse(localStorage.getItem('omft.keys') || '[]'));
   const keyGeo = starGeometry();
-  const keyMat = new THREE.MeshPhongMaterial({ color: '#ffd24a', emissive: '#f2a81d', emissiveIntensity: 0.55, shininess: 90, specular: '#fff6c9' });
+  const keyMat = new THREE.MeshPhongMaterial({ color: '#ffd24a', emissive: '#f2a81d', emissiveIntensity: 0.6, shininess: 90, specular: '#fff6c9' });
+  const keyGlow = makeGlow(KEY_SPOTS.length, { twinkle: 0.4, speed: 3, strength: 0.5 });
   const keys = KEY_SPOTS.map(([x, z], index) => {
     const mesh = new THREE.Mesh(keyGeo, keyMat);
     mesh.position.set(x, 1.15, z);
     mesh.castShadow = true;
     mesh.visible = !found.has(index);
     scene.add(mesh);
-    return { index, mesh, x, z, pop: 0 };
+    keyGlow.position.setXYZ(index, x, 1.15, z);
+    keyGlow.color.setXYZ(index, 1, 0.8, 0.3);
+    keyGlow.size.setX(index, mesh.visible ? 3.2 : 0);
+    keyGlow.phase.setX(index, index * 0.21);
+    return { index, mesh, x, z, pop: 0, sparkle: 0 };
   });
+  scene.add(keyGlow.points);
 
-  // ---- fireworks ----
-  const bursts = [];
+  // ---- sparkles and fireworks ----
+  const sparkles = makeSparkles(420, { solid: true });
+  const fire = makeSparkles(1800, { strength: 1.5 });
+  scene.add(sparkles.points, fire.points);
+  const rockets = [];
   let showUntil = 0;
-  let nextBurst = 0;
-  function launch(time) {
-    const count = 90;
-    const positions = new Float32Array(count * 3);
-    const velocity = [];
-    const origin = new THREE.Vector3(CASTLE.x + (Math.random() - 0.5) * 50, 34 + Math.random() * 18, CASTLE.z + (Math.random() - 0.5) * 16);
+  let nextRocket = 0;
+  let showArmed = false;
+
+  function burst(x, y, z, count, { speed = 3, size = 0.36, span = 0.9, up = 1.5 } = {}) {
     for (let i = 0; i < count; i += 1) {
       const a = Math.random() * Math.PI * 2;
       const b = Math.acos(2 * Math.random() - 1);
-      const speed = 9 + Math.random() * 4;
-      velocity.push(new THREE.Vector3(Math.sin(b) * Math.cos(a) * speed, Math.cos(b) * speed, Math.sin(b) * Math.sin(a) * speed));
-      positions.set([origin.x, origin.y, origin.z], i * 3);
+      const s = speed * (0.4 + Math.random() * 0.6);
+      sparkles.emit(x, y, z, {
+        vx: Math.sin(b) * Math.cos(a) * s,
+        vy: Math.cos(b) * s + up,
+        vz: Math.sin(b) * Math.sin(a) * s,
+        color: SPARK_TONES[i % SPARK_TONES.length],
+        span: span * (0.6 + Math.random() * 0.6),
+        size: size * (0.7 + Math.random() * 0.6),
+        drag: 2.2,
+        gravity: 2.4,
+      });
     }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const color = new THREE.Color().setHSL(Math.random(), 0.9, 0.65);
-    const points = new THREE.Points(geometry, new THREE.PointsMaterial({ color, size: 1.5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-    points.frustumCulled = false;
-    scene.add(points);
-    bursts.push({ points, velocity, born: time });
-    audio.boom();
+  }
+
+  function launchRocket(sound = true) {
+    const x = CASTLE.x + (Math.random() - 0.5) * 64;
+    const z = CASTLE.z + (Math.random() - 0.5) * 14;
+    rockets.push({ x, y: 14, z, top: 44 + Math.random() * 22, speed: 52 + Math.random() * 8, tone: FIRE_TONES[Math.floor(Math.random() * FIRE_TONES.length)], sound });
+    if (sound) audio.whoosh();
+  }
+
+  function explode(rocket) {
+    const second = FIRE_TONES[Math.floor(Math.random() * FIRE_TONES.length)];
+    const count = 110;
+    const power = 13 + Math.random() * 6;
+    for (let i = 0; i < count; i += 1) {
+      const a = Math.random() * Math.PI * 2;
+      const b = Math.acos(2 * Math.random() - 1);
+      const inner = i % 3 === 0;
+      const s = power * (inner ? 0.5 : 0.92 + Math.random() * 0.16);
+      fire.emit(rocket.x, rocket.y, rocket.z, {
+        vx: Math.sin(b) * Math.cos(a) * s,
+        vy: Math.cos(b) * s,
+        vz: Math.sin(b) * Math.sin(a) * s,
+        color: inner ? second : rocket.tone,
+        span: 1.5 + Math.random() * 0.7,
+        size: inner ? 2.1 : 2.7,
+        drag: 1.5,
+        gravity: 2.6,
+      });
+    }
+    if (rocket.sound) audio.boom();
   }
 
   // ---- HUD ----
   const hud = document.createElement('div');
-  hud.className = 'hud';
+  hud.className = 'hud hidden';
   hud.innerHTML = `
     <div class="pill keys"><span class="star">★</span><span class="count"></span></div>
     <div class="buttons">
+      <button class="round sky" aria-label="Day or night"></button>
       <button class="round mute" aria-label="Sound"></button>
-      <button class="round gear" aria-label="Family faces">⚙</button>
+      <button class="round gear" aria-label="For grown-ups">⚙</button>
     </div>
+    <button class="wand" aria-label="Magic wand"><span>✨</span></button>
     <div class="toast"></div>`;
   ui.appendChild(hud);
   const countEl = hud.querySelector('.count');
   const toastEl = hud.querySelector('.toast');
   const muteEl = hud.querySelector('.mute');
+  const skyEl = hud.querySelector('.sky');
   const showCount = () => {
     countEl.textContent = `${found.size} / ${keys.length}`;
   };
@@ -174,13 +231,54 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     showMute();
   });
 
-  // ---- family faces panel (for a grown-up) ----
+  // ---- day and night ----
+  const sky = { level: 1, target: 1 }; // the title screen is at night
+  const showSky = () => {
+    skyEl.textContent = sky.target > 0.5 ? '☀️' : '🌙';
+  };
+  const tint = new THREE.Color();
+  function applyNight(k) {
+    hemi.color.copy(tint.copy(DAY.sky).lerp(NIGHT.sky, k));
+    hemi.groundColor.copy(tint.copy(DAY.ground).lerp(NIGHT.ground, k));
+    hemi.intensity = lerp(1.9, 1.15, k);
+    sun.color.copy(tint.copy(DAY.sun).lerp(NIGHT.sun, k));
+    sun.intensity = lerp(3.0, 0.75, k);
+    scene.fog.color.copy(tint.copy(DAY.fog).lerp(NIGHT.fog, k));
+    lantern.intensity = k * 7;
+    lantern.visible = k > 0.003;
+    keyGlow.setStrength(lerp(0.45, 1.0, k));
+    world.setNight(k);
+  }
+  applyNight(sky.level);
+  skyEl.addEventListener('click', () => {
+    audio.unlock();
+    sky.target = sky.target > 0.5 ? 0 : 1;
+    showSky();
+    audio.sparkle();
+    toast(sky.target > 0.5 ? 'The stars come out…' : 'Good morning!', 2.2);
+  });
+
+  // ---- the wand ----
+  let wandReady = 0;
+  let time = 0;
+  hud.querySelector('.wand').addEventListener('click', () => {
+    audio.unlock();
+    if (time < wandReady) return;
+    wandReady = time + 0.7;
+    const hp = hero.root.position;
+    hero.cheer();
+    audio.sparkle();
+    burst(hp.x, hero.height * 0.9, hp.z, 46, { speed: 4.2, size: 0.42, span: 1.2, up: 2.4 });
+    launchRocket();
+  });
+
+  // ---- grown-ups' panel: family faces ----
   const panel = document.createElement('div');
   panel.className = 'panel';
   panel.innerHTML = `
     <div class="sheet">
-      <h2>Family faces</h2>
-      <p>Pick a photo for each person. Photos stay on this iPad and are never sent anywhere.</p>
+      <h2>For grown-ups: family faces</h2>
+      <p>Pick a photo for each person, then line the face up in the oval. Photos stay on this iPad and are never sent anywhere.</p>
       <div class="rows"></div>
       <div class="foot">
         <button class="wide reset">Hide the Star Keys again</button>
@@ -189,21 +287,34 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     </div>`;
   ui.appendChild(panel);
   const rows = panel.querySelector('.rows');
+  const reason = (error) => (error && error.message ? String(error.message).slice(0, 80) : 'unknown');
   for (const person of people) {
     const row = document.createElement('div');
     row.className = 'row';
-    row.innerHTML = `<span class="who"></span><button class="wide choose">Choose photo</button><button class="wide remove">Use drawn face</button>`;
+    row.innerHTML = `<span class="who"></span><button class="wide choose">Choose photo</button><button class="wide remove">No photo</button>`;
     row.querySelector('.who').textContent = person.name;
     row.querySelector('.choose').addEventListener('click', async () => {
       const file = await pickPhoto();
       if (!file) return;
+      let face = null;
       try {
-        const blob = await cropToSquare(file);
-        await faceStore.set(person.id, blob);
-        await person.setFace(blob);
+        face = await adjustFace(file, ui, person.name);
+      } catch (error) {
+        toast(`That photo would not open. Try another one. (${reason(error)})`, 7);
+        return;
+      }
+      if (!face) return;
+      try {
+        await person.setFace(face);
+      } catch (error) {
+        toast(`That photo could not be shown. (${reason(error)})`, 7);
+        return;
+      }
+      try {
+        await faceStore.set(person.id, face);
         toast(`${person.name} has a new face!`);
-      } catch {
-        toast('That photo could not be used. Try another one.');
+      } catch (error) {
+        toast(`Showing it now, but it could not be saved. (${reason(error)})`, 7);
       }
     });
     row.querySelector('.remove').addEventListener('click', async () => {
@@ -221,7 +332,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       key.mesh.visible = true;
       key.mesh.scale.setScalar(1);
       key.pop = 0;
+      keyGlow.size.setX(key.index, 3.2);
     });
+    keyGlow.size.needsUpdate = true;
     showCount();
     panel.classList.remove('open');
   });
@@ -233,11 +346,47 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   window.addEventListener('pointerdown', unlock);
   window.addEventListener('keydown', unlock);
 
+  // ---- title screen ----
+  const mode = { name: 'title', since: 0 };
+  const title = document.createElement('div');
+  title.className = 'title';
+  title.innerHTML = `
+    <div class="words">
+      <div class="small">Our Magical</div>
+      <div class="big">Family Trip</div>
+    </div>
+    <button class="play">Play</button>`;
+  ui.appendChild(title);
+  const introFrom = { position: new THREE.Vector3(), look: new THREE.Vector3() };
+  function startPlaying() {
+    if (mode.name !== 'title') return;
+    audio.unlock();
+    audio.startMusic();
+    audio.fanfare();
+    mode.name = 'intro';
+    mode.since = time;
+    introFrom.position.copy(camera.position);
+    introFrom.look.copy(look);
+    sky.target = 0; // morning comes as the trip begins
+    showSky();
+    title.classList.add('gone');
+    setTimeout(() => title.remove(), 900);
+    hud.classList.remove('hidden');
+  }
+  title.querySelector('.play').addEventListener('click', startPlaying);
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') startPlaying();
+  });
+  showSky();
+
   // ---- the loop ----
-  const view = { yaw: Math.PI, distance: 10.5, height: 5.6 };
-  const look = new THREE.Vector3();
-  let time = 0;
+  const view = { yaw: Math.PI, distance: 10.5, height: 4.9 };
+  const look = new THREE.Vector3(CASTLE.x, 15, CASTLE.z);
+  const wantPosition = new THREE.Vector3();
+  const wantLook = new THREE.Vector3();
+  const debug = { shot: null };
   let greeted = false;
+  let trailTimer = 0;
 
   function pushOut(position, radius) {
     for (const c of world.colliders) {
@@ -256,7 +405,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
 
   function update(dt) {
     time += dt;
-    const move = input.read();
+    const playing = mode.name === 'play';
+    const move = playing ? input.read() : { x: 0, y: 0, gamepad: false };
     const strength = Math.min(1, Math.hypot(move.x, move.y));
     const forward = { x: Math.sin(view.yaw), z: Math.cos(view.yaw) };
     const right = { x: -Math.cos(view.yaw), z: Math.sin(view.yaw) };
@@ -277,6 +427,19 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       if (Math.hypot(hp.x - last.x, hp.z - last.z) > 0.2) {
         trail.unshift({ x: hp.x, z: hp.z });
         trail.length = Math.min(trail.length, 80);
+      }
+      // A little trail of sparkles follows her feet.
+      trailTimer -= dt;
+      if (trailTimer <= 0) {
+        trailTimer = 0.07;
+        sparkles.emit(hp.x + (Math.random() - 0.5) * 0.5, 0.15 + Math.random() * 0.5, hp.z + (Math.random() - 0.5) * 0.5, {
+          vy: 0.7 + Math.random() * 0.6,
+          color: SPARK_TONES[Math.floor(Math.random() * SPARK_TONES.length)],
+          span: 0.8 + Math.random() * 0.5,
+          size: 0.22 + Math.random() * 0.14,
+          drag: 1,
+          gravity: 0.2,
+        });
       }
     }
     hero.root.rotation.y = hero.heading;
@@ -308,74 +471,113 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       if (!key.mesh.visible) continue;
       key.mesh.rotation.y = time * 2 + key.index;
       key.mesh.position.y = 1.15 + Math.sin(time * 2.4 + key.index) * 0.14;
+      key.sparkle -= dt;
+      if (key.sparkle <= 0) {
+        key.sparkle = 0.35 + Math.random() * 0.4;
+        sparkles.emit(key.x + (Math.random() - 0.5) * 0.9, 0.7 + Math.random() * 1.1, key.z + (Math.random() - 0.5) * 0.9, {
+          vy: 0.5, color: SPARK_TONES[1], span: 0.9, size: 0.2, drag: 0.5, gravity: -0.2,
+        });
+      }
       if (key.pop > 0) {
         key.pop += dt * 3;
         key.mesh.scale.setScalar(1 + key.pop * 1.6);
         key.mesh.position.y += key.pop * 1.4;
         if (key.pop >= 1) key.mesh.visible = false;
-      } else if (Math.hypot(hp.x - key.x, hp.z - key.z) < 1.5) {
+      } else if (playing && Math.hypot(hp.x - key.x, hp.z - key.z) < 1.5) {
         key.pop = 0.001;
         found.add(key.index);
         localStorage.setItem('omft.keys', JSON.stringify([...found]));
         audio.chime(found.size - 1);
         showCount();
+        keyGlow.size.setX(key.index, 0);
+        keyGlow.size.needsUpdate = true;
+        burst(key.x, 1.3, key.z, 40, { speed: 4.5, size: 0.4, span: 1.1 });
+        people.forEach((person) => person.cheer());
         if (found.size === keys.length) {
           audio.fanfare();
-          toast('You found every Star Key! Look at the castle!', 6);
-          showUntil = time + 24;
+          toast('You found every Star Key! Watch the castle!', 7);
+          sky.target = 1;
+          showSky();
+          showArmed = true;
         } else {
           toast(`Star Key ${found.size} of ${keys.length}!`, 2);
         }
       }
     }
 
-    // Fireworks
-    if (time < showUntil && time > nextBurst) {
-      launch(time);
-      nextBurst = time + 0.5 + Math.random() * 0.7;
+    // Day and night ease into each other.
+    if (sky.level !== sky.target) {
+      const step = dt * (mode.name === 'intro' ? 0.4 : 0.5);
+      sky.level = sky.level < sky.target ? Math.min(sky.target, sky.level + step) : Math.max(sky.target, sky.level - step);
+      applyNight(sky.level);
     }
-    for (let i = bursts.length - 1; i >= 0; i -= 1) {
-      const burst = bursts[i];
-      const age = time - burst.born;
-      const positions = burst.points.geometry.attributes.position;
-      burst.velocity.forEach((v, j) => {
-        v.multiplyScalar(1 - dt * 1.4);
-        v.y -= dt * 3.2;
-        positions.setXYZ(j, positions.getX(j) + v.x * dt, positions.getY(j) + v.y * dt, positions.getZ(j) + v.z * dt);
-      });
-      positions.needsUpdate = true;
-      burst.points.material.opacity = clamp(1.6 - age * 0.8, 0, 1);
-      if (age > 2.1) {
-        scene.remove(burst.points);
-        burst.points.geometry.dispose();
-        burst.points.material.dispose();
-        bursts.splice(i, 1);
-      }
+    if (showArmed && sky.level > 0.75) {
+      showArmed = false;
+      showUntil = time + 26;
+      nextRocket = time;
     }
 
-    if (!greeted && time > 1.2) {
+    // Fireworks: a big show after the last key, a gentle one now and then at night.
+    const big = time < showUntil;
+    if (time > nextRocket && (big || sky.level > 0.6)) {
+      launchRocket(mode.name !== 'title');
+      nextRocket = time + (big ? 0.35 + Math.random() * 0.5 : mode.name === 'title' ? 1.6 + Math.random() * 1.6 : 4 + Math.random() * 4);
+    }
+    for (let i = rockets.length - 1; i >= 0; i -= 1) {
+      const rocket = rockets[i];
+      rocket.y += rocket.speed * dt;
+      rocket.speed = Math.max(20, rocket.speed - 24 * dt);
+      fire.emit(rocket.x, rocket.y, rocket.z, { vy: -2, color: FIRE_TONES[1], span: 0.45, size: 1.1, drag: 0, gravity: 0 });
+      if (rocket.y >= rocket.top) {
+        explode(rocket);
+        rockets.splice(i, 1);
+      }
+    }
+    sparkles.update(dt);
+    fire.update(dt);
+
+    if (playing && !greeted && time - mode.since > 0.8) {
       greeted = true;
       toast(move.gamepad ? 'Use the stick to walk. Find the golden Star Keys!' : 'Touch and drag to walk. Find the golden Star Keys!', 5);
     }
 
     world.update(time, dt);
 
-    // Camera: behind and above, looking a little ahead.
-    const cx = hp.x - forward.x * view.distance;
-    const cz = hp.z - forward.z * view.distance;
-    camera.position.x = lerp(camera.position.x, cx, Math.min(1, dt * 6));
-    camera.position.z = lerp(camera.position.z, cz, Math.min(1, dt * 6));
-    camera.position.y = view.height;
-    look.set(hp.x + forward.x * 3, 1.2, hp.z + forward.z * 3);
+    // ---- camera ----
+    // Play: behind and above her, looking ahead and a little up so the castle shows.
+    wantPosition.set(hp.x - forward.x * view.distance, view.height, hp.z - forward.z * view.distance);
+    wantLook.set(hp.x + forward.x * 4, 2.5, hp.z + forward.z * 4);
+    if (debug.shot) {
+      camera.position.fromArray(debug.shot.from);
+      look.fromArray(debug.shot.to);
+    } else if (mode.name === 'title') {
+      // A slow drift in front of the castle.
+      const a = Math.sin(time * 0.11) * 0.5;
+      camera.position.set(Math.sin(a) * 30, 6.5 + Math.sin(time * 0.17) * 1.2, PLAZA.z + 30 + Math.cos(a) * 10);
+      look.set(CASTLE.x, 17, CASTLE.z);
+    } else if (mode.name === 'intro') {
+      // Glide from the castle back to the family at the gate.
+      const t = clamp((time - mode.since) / 4.2, 0, 1);
+      const e = smooth(0, 1, t);
+      camera.position.lerpVectors(introFrom.position, wantPosition, e);
+      camera.position.y += Math.sin(e * Math.PI) * 9;
+      look.lerpVectors(introFrom.look, wantLook, e);
+      if (t >= 1) {
+        mode.name = 'play';
+        mode.since = time;
+      }
+    } else {
+      camera.position.x = lerp(camera.position.x, wantPosition.x, Math.min(1, dt * 6));
+      camera.position.z = lerp(camera.position.z, wantPosition.z, Math.min(1, dt * 6));
+      camera.position.y = lerp(camera.position.y, wantPosition.y, Math.min(1, dt * 6));
+      look.lerp(wantLook, Math.min(1, dt * 8));
+    }
     camera.lookAt(look);
 
     sun.target.position.set(hp.x, 0, hp.z);
     sun.position.copy(sun.target.position).add(sunOffset);
+    lantern.position.set(hp.x, 2.6, hp.z);
   }
-
-  // Start the camera in place, facing the castle down the street.
-  camera.position.set(start.x, view.height, start.z + view.distance);
-  camera.lookAt(PLAZA.x, 1.2, start.z - 3);
 
   let last = performance.now();
   let running = true;
@@ -391,13 +593,30 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   document.addEventListener('visibilitychange', () => {
     running = document.visibilityState === 'visible';
     last = performance.now();
+    if (running) audio.resume();
   });
   requestAnimationFrame(frame);
 
   return {
     usesRealCastle: world.usesRealCastle,
     usesRealHero: hero.isModel,
+    isPlaying: () => mode.name !== 'title',
     // for tests
-    debug: { hero, keys, found, view, people, renderer },
+    debug: Object.assign(debug, {
+      hero, keys, found, view, people, renderer, world, mode,
+      start: startPlaying,
+      setNight: (value) => {
+        sky.target = value;
+        sky.level = value;
+        applyNight(value);
+        showSky();
+      },
+      skipIntro: () => {
+        startPlaying();
+        mode.name = 'play';
+      },
+      wand: () => hud.querySelector('.wand').click(),
+      rocket: () => launchRocket(false),
+    }),
   };
 }

@@ -28,10 +28,9 @@ const showCorner = () => {
 };
 showCorner();
 
-let started = false;
 initPWA({
-  // An update may take over while the loading card is still up, never mid-play.
-  canApplyNow: () => !started,
+  // An update may take over while the loading card or the title screen is up, never mid-play.
+  canApplyNow: () => !window.__game || !window.__game.isPlaying(),
   onChange: (next) => {
     Object.assign(status, next);
     showCorner();
@@ -46,7 +45,6 @@ createGame({
   },
 })
   .then((game) => {
-    started = true;
     window.__game = game;
     loading.classList.add('gone');
     setTimeout(() => loading.remove(), 700);

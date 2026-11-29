@@ -1,11 +1,18 @@
 // The park: a street of shops leading to a castle, built from public-domain
 // model packs (KayKit by Kay Lousberg, CC0) plus a little painted ground.
 //
-// The castle is a model slot. With no models/castle.glb it is a plain box.
+// The castle is a model slot. With no models/castle.glb the game builds its
+// own storybook castle: an original arrangement of pack towers and walls in
+// ivory stone with blue roofs, gold finials and pennants. (It is not a copy
+// of any real or film castle.) If even that cannot load, a plain box is used.
+//
+// The park has a day look and a night look; setNight(0..1) blends them.
 
 import * as THREE from 'three';
+import { fromHsl, toHsl } from './dress.js';
+import { glowUniforms, makeGlow } from './glow.js';
 import { castShadows, fitToHeight, loadSlot } from './slots.js';
-import { lerp, seeded, smooth } from './util.js';
+import { clamp, lerp, seeded, smooth } from './util.js';
 
 export const CASTLE = { x: 0, z: -52, height: 34 };
 export const PLAZA = { x: 0, z: -24, r: 10.5 };
@@ -102,6 +109,75 @@ function makeSky() {
   return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false }));
 }
 
+function makeNightSky() {
+  const geometry = new THREE.SphereGeometry(590, 32, 20);
+  const pos = geometry.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const top = new THREE.Color('#0a1038');
+  const mid = new THREE.Color('#2a2670');
+  const low = new THREE.Color('#8a4f9a');
+  const glow = new THREE.Color('#f29a8a');
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i += 1) {
+    const h = pos.getY(i) / 590;
+    if (h > 0.2) c.copy(mid).lerp(top, smooth(0.2, 0.75, h));
+    else if (h > 0.04) c.copy(low).lerp(mid, smooth(0.04, 0.2, h));
+    else c.copy(glow).lerp(low, smooth(-0.04, 0.04, h));
+    colors.set([c.r, c.g, c.b], i * 3);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const dome = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, transparent: true, opacity: 0, depthWrite: false }));
+  dome.renderOrder = -2;
+  return dome;
+}
+
+// The pack's stone is grey. For the castle it is repainted a warm ivory so it
+// reads as a storybook castle; roofs, wood and banners keep their colours.
+function ivoryTexture(map) {
+  const image = map.image;
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const g = canvas.getContext('2d');
+  g.drawImage(image, 0, 0);
+  const data = g.getImageData(0, 0, canvas.width, canvas.height);
+  const px = data.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const [h, sat, l] = toHsl(px[i], px[i + 1], px[i + 2]);
+    let out = null;
+    if (sat < 0.2 && l > 0.12) out = fromHsl(22, 0.36, clamp(0.62 + l * 0.42, 0, 0.97));
+    else if (h > 190 && h < 250 && sat > 0.3) out = fromHsl(222, Math.min(1, sat * 1.1), clamp(l * 0.95, 0, 1));
+    if (out) {
+      px[i] = out[0];
+      px[i + 1] = out[1];
+      px[i + 2] = out[2];
+    }
+  }
+  g.putImageData(data, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.flipY = false;
+  texture.wrapS = map.wrapS;
+  texture.wrapT = map.wrapT;
+  texture.magFilter = map.magFilter;
+  texture.minFilter = map.minFilter;
+  return texture;
+}
+
+function stripedTexture(a, b, stripes) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 16;
+  const g = canvas.getContext('2d');
+  for (let i = 0; i < stripes * 2; i += 1) {
+    g.fillStyle = i % 2 ? b : a;
+    g.fillRect((i * 256) / (stripes * 2), 0, 256 / (stripes * 2) + 1, 16);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 function placeholderCastle() {
   const group = new THREE.Group();
   const box = new THREE.Mesh(new THREE.BoxGeometry(18, 22, 18), new THREE.MeshLambertMaterial({ color: '#f7e8d2' }));
@@ -120,9 +196,46 @@ function placeholderCastle() {
 export async function buildWorld(scene, loader, base = './models') {
   const random = seeded(77);
   const colliders = [];
-  const animated = { balloons: [], flags: [] };
+  const animated = { balloons: [], flags: [], pennants: [], spinners: [] };
+  const night = { level: 0, fades: [] }; // fades: functions called with 0..1
 
+  // ---- sky ----
   scene.add(makeSky());
+  const nightSky = makeNightSky();
+  scene.add(nightSky);
+  night.fades.push((k) => {
+    nightSky.material.opacity = k;
+    nightSky.visible = k > 0.003;
+  });
+  const stars = makeGlow(520, { twinkle: 0.7, speed: 1.6, star: 0.5, strength: 0 });
+  for (let i = 0; i < 520; i += 1) {
+    const a = random() * Math.PI * 2;
+    const up = 0.06 + random() * 0.94;
+    const flat = Math.sqrt(1 - up * up);
+    stars.position.setXYZ(i, Math.cos(a) * flat * 560, up * 560, Math.sin(a) * flat * 560);
+    const warm = random();
+    stars.color.setXYZ(i, 0.9 + warm * 0.1, 0.9, 0.85 + (1 - warm) * 0.15);
+    stars.size.setX(i, random() < 0.08 ? random.range(9, 14) : random.range(3.5, 7));
+    stars.phase.setX(i, random());
+  }
+  scene.add(stars.points);
+  night.fades.push((k) => stars.setStrength(k * 1.1));
+  const moon = new THREE.Mesh(new THREE.CircleGeometry(26, 40), new THREE.MeshBasicMaterial({ color: '#fff6d8', fog: false, transparent: true, opacity: 0, depthWrite: false }));
+  moon.position.set(-250, 250, -430);
+  moon.lookAt(0, 0, 0);
+  moon.renderOrder = -1;
+  const moonGlow = makeGlow(1, { strength: 0 });
+  moonGlow.position.setXYZ(0, -250, 250, -430);
+  moonGlow.color.setXYZ(0, 0.55, 0.55, 0.75);
+  moonGlow.size.setX(0, 170);
+  scene.add(moon, moonGlow.points);
+  night.fades.push((k) => {
+    moon.material.opacity = k;
+    moon.visible = k > 0.003;
+    moonGlow.setStrength(k * 0.6);
+  });
+
+  // ---- ground ----
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshLambertMaterial({ color: '#8fcb5c' }));
   grass.rotation.x = -Math.PI / 2;
   grass.position.y = -0.02;
@@ -133,12 +246,23 @@ export async function buildWorld(scene, loader, base = './models') {
   scene.add(grass, painted);
 
   // ---- loading pack pieces ----
+  // Every piece in a pack uses the same picture for its colours, so they all
+  // share one material. That keeps the iPad's memory use low.
   const cache = new Map();
-  const piece = async (folder, name, { cast = true } = {}) => {
+  const shared = new Map();
+  const piece = async (folder, name, { cast = true, skin = null } = {}) => {
     const url = `${base}/kit/${folder}/${name}.gltf`;
     if (!cache.has(url)) cache.set(url, loader.loadAsync(url));
     const gltf = await cache.get(url);
-    return castShadows(gltf.scene.clone(true), { cast });
+    const object = gltf.scene.clone(true);
+    object.traverse((o) => {
+      if (!o.isMesh) return;
+      if (!shared.has(folder)) shared.set(folder, o.material);
+      o.material = skin || shared.get(folder);
+      o.castShadow = cast;
+      o.receiveShadow = true;
+    });
+    return object;
   };
   const put = async (folder, name, x, z, scale, turn = 0, y = 0, options) => {
     const object = await piece(folder, name, options);
@@ -150,21 +274,99 @@ export async function buildWorld(scene, loader, base = './models') {
   };
   const solid = (x, z, r) => colliders.push({ x, z, r });
 
-  // ---- the castle slot ----
+  // ---- shared bits for lights and decorations ----
+  const gold = new THREE.MeshPhongMaterial({ color: '#f5c542', emissive: '#a86a00', emissiveIntensity: 0.35, shininess: 90, specular: '#fff3c0' });
+  const tones = ['#e86f5c', '#ffd978', '#3f9aa0', '#f29ca6', '#fffaf0'];
+  const bulbTones = ['#ffd27a', '#ff8fa3', '#8fe3ff', '#fff2c4', '#c9a0ff'].map((tone) => new THREE.Color(tone));
+  const bulbs = []; // { x, y, z, tone }
+  const twinkleSpots = []; // { x, y, z }
+  const lampSpots = []; // { x, y, z }
+
+  // ---- the castle ----
   const castleFile = await loadSlot(loader, `${base}/castle.glb`);
   const castle = new THREE.Group();
   castle.position.set(CASTLE.x, 0, CASTLE.z);
-  let castleRadius = 12.5;
+  scene.add(castle);
+  let builtCastle = false;
   if (castleFile) {
     const model = castShadows(castleFile.scene);
     const fitted = fitToHeight(model, CASTLE.height);
-    castleRadius = Math.max(8, fitted.radius * 0.9);
     castle.add(model);
+    solid(CASTLE.x, CASTLE.z, Math.max(8, fitted.radius * 0.9));
+    for (let i = 0; i < 90; i += 1) {
+      const a = random() * Math.PI * 2;
+      const r = fitted.radius * random.range(0.2, 0.9);
+      twinkleSpots.push({ x: CASTLE.x + Math.cos(a) * r, y: random.range(4, CASTLE.height), z: CASTLE.z + Math.sin(a) * r });
+    }
   } else {
-    castle.add(placeholderCastle());
+    try {
+      // Load one piece first so the shared material exists, then make the ivory skin.
+      await piece('hex', 'building_castle_blue');
+      const skin = shared.get('hex').clone();
+      skin.map = ivoryTexture(shared.get('hex').map);
+      // A little of its own light, so the shaded side still reads as pale stone.
+      skin.emissive = new THREE.Color('#ffffff');
+      skin.emissiveMap = skin.map;
+      skin.emissiveIntensity = 0.12;
+      const pennantGeo = new THREE.BufferGeometry();
+      pennantGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.5, 0, 0, -0.5, 0, 2.4, 0, 0], 3));
+      pennantGeo.computeVertexNormals();
+      const pennantMats = ['#e8475c', '#ffd24a', '#ff8fb8'].map((tone) => new THREE.MeshBasicMaterial({ color: tone, side: THREE.DoubleSide }));
+      let towerIndex = 0;
+      const tower = async (name, x, z, scale, radius, { finial = true } = {}) => {
+        const object = await put('hex', name, x, CASTLE.z + z, scale, 0, 0, { skin });
+        solid(x, CASTLE.z + z, radius);
+        if (!finial) return object;
+        const box = new THREE.Box3().setFromObject(object);
+        const top = box.max.y;
+        const s = scale / 7;
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07 * s, 0.09 * s, 3.4 * s, 6), gold);
+        pole.position.set(x, top + 1.5 * s, CASTLE.z + z);
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.34 * s, 14, 10), gold);
+        ball.position.set(x, top + 0.1 * s, CASTLE.z + z);
+        const pennant = new THREE.Mesh(pennantGeo, pennantMats[towerIndex % pennantMats.length]);
+        pennant.scale.setScalar(s);
+        pennant.position.set(x, top + 2.6 * s, CASTLE.z + z);
+        pennant.userData.phase = towerIndex * 1.7;
+        scene.add(pole, ball, pennant);
+        animated.pennants.push(pennant);
+        towerIndex += 1;
+        // Twinkles up the sides of the tower, for night.
+        const reach = (box.max.x - box.min.x) * 0.36;
+        for (let i = 0; i < 14; i += 1) {
+          const a = random.range(-0.3, Math.PI + 0.3); // mostly the side that faces the street
+          twinkleSpots.push({ x: x + Math.cos(a) * reach, y: random.range(top * 0.25, top + 2 * s), z: CASTLE.z + z + Math.sin(a) * reach });
+        }
+        return object;
+      };
+      await tower('building_castle_blue', 0, 0, 9, 16);
+      await tower('building_tower_B_blue', -13, 4, 7.2, 5);
+      await tower('building_tower_B_blue', 13, 4, 7.2, 5);
+      await tower('building_tower_A_blue', -22, 8, 6, 4);
+      await tower('building_tower_A_blue', 22, 8, 6, 4);
+      await tower('building_tower_A_blue', -8, -9, 10, 5);
+      await tower('building_tower_A_blue', 8, -9, 10, 5);
+      await tower('wall_straight_gate', 0, 14, 6.4, 3, { finial: false });
+      let wall = null;
+      for (const x of [-12.8, 12.8, -25.6, 25.6]) wall = await tower('wall_straight', x, 14, 6.4, 3, { finial: false });
+      solid(-19, CASTLE.z + 14, 8);
+      solid(19, CASTLE.z + 14, 8);
+      // Fairy lights along the top edge of the wall.
+      const wallBox = new THREE.Box3().setFromObject(wall);
+      for (let i = 0; i <= 44; i += 1) {
+        const x = lerp(-31, 31, i / 44);
+        if (Math.abs(x) < 6.6) continue;
+        bulbs.push({ x, y: wallBox.max.y + 0.12, z: wallBox.max.z - 0.25, tone: bulbTones[i % bulbTones.length] });
+      }
+      builtCastle = true;
+    } catch {
+      builtCastle = false;
+    }
+    if (!builtCastle) {
+      castle.add(placeholderCastle());
+      solid(CASTLE.x, CASTLE.z, 12.5);
+    }
   }
-  scene.add(castle);
-  solid(CASTLE.x, CASTLE.z, castleRadius);
 
   // ---- the street of shops ----
   const shops = [
@@ -193,8 +395,86 @@ export async function buildWorld(scene, loader, base = './models') {
   solid(-17, 12, 2);
   solid(18, -6, 2);
 
-  // ---- street furniture, bunting, balloons ----
-  const tones = ['#e86f5c', '#ffd978', '#3f9aa0', '#f29ca6', '#fffaf0'];
+  // A windmill with turning sails, peeking over the rooftops.
+  try {
+    const mill = await put('hex', 'building_windmill_blue', 27, 14, 9, -0.9);
+    solid(27, 14, 5);
+    const fan = mill.getObjectByName('building_windmill_top_fan_blue');
+    if (fan) animated.spinners.push({ object: fan, axis: 'z', speed: 0.7 });
+  } catch {
+    /* the park is fine without it */
+  }
+
+  // ---- the carousel: built here from simple shapes ----
+  const carousel = new THREE.Group();
+  carousel.position.set(-27, 0, -14);
+  {
+    const cream = new THREE.MeshLambertMaterial({ color: '#fff3dc' });
+    const rose = new THREE.MeshLambertMaterial({ color: '#e8607a' });
+    const deck = new THREE.Mesh(new THREE.CylinderGeometry(5, 5.2, 0.5, 40), cream);
+    deck.position.y = 0.25;
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(5.22, 5.22, 0.26, 40), rose);
+    skirt.position.y = 0.15;
+    const column = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 4.6, 20), new THREE.MeshLambertMaterial({ map: stripedTexture('#fff3dc', '#f5c542', 8) }));
+    column.position.y = 2.8;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(5.8, 2.6, 40, 1, true), new THREE.MeshLambertMaterial({ map: stripedTexture('#e8607a', '#fff3dc', 10), side: THREE.DoubleSide }));
+    roof.position.y = 6.4;
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 5.8, 0.5, 40, 1, true), new THREE.MeshLambertMaterial({ map: stripedTexture('#f5c542', '#fff3dc', 20), side: THREE.DoubleSide }));
+    rim.position.y = 4.95;
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), gold);
+    ball.position.y = 7.95;
+    carousel.add(deck, skirt, column, roof, rim, ball);
+    const ring = new THREE.Group();
+    const pony = ['#ffffff', '#ffd1e0', '#bfe9ff', '#fff0b3', '#e2ccff', '#c9f2d6'].map((tone) => new THREE.MeshLambertMaterial({ color: tone }));
+    const mane = new THREE.MeshLambertMaterial({ color: '#f29ca6' });
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2;
+      const seat = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 4.4, 6), gold);
+      pole.position.y = 2.7;
+      const horse = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.7, 6, 12), pony[i % pony.length]);
+      body.rotation.x = Math.PI / 2;
+      const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.42, 6, 10), pony[i % pony.length]);
+      neck.position.set(0, 0.42, 0.52);
+      neck.rotation.x = 0.5;
+      const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.26, 6, 10), pony[i % pony.length]);
+      head.position.set(0, 0.72, 0.78);
+      head.rotation.x = 1.9;
+      const hair = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.5, 0.2), mane);
+      hair.position.set(0, 0.56, 0.42);
+      hair.rotation.x = 0.5;
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.55, 8), mane);
+      tail.position.set(0, -0.05, -0.72);
+      tail.rotation.x = -2.5;
+      horse.add(body, neck, head, hair, tail);
+      for (const [lx, lz] of [[-0.16, 0.34], [0.16, 0.34], [-0.16, -0.34], [0.16, -0.34]]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.6, 6), pony[i % pony.length]);
+        leg.position.set(lx, -0.5, lz);
+        leg.rotation.x = lz > 0 ? -0.35 : 0.35;
+        horse.add(leg);
+      }
+      horse.position.y = 1.9;
+      horse.rotation.y = Math.PI / 2; // nose along the direction of travel
+      seat.add(pole, horse);
+      seat.position.set(Math.cos(a) * 3.7, 0, -Math.sin(a) * 3.7);
+      seat.rotation.y = a;
+      seat.userData = { horse, phase: i * 1.9 };
+      ring.add(seat);
+    }
+    carousel.add(ring);
+    carousel.userData.ring = ring;
+    castShadows(carousel);
+    for (let i = 0; i < 30; i += 1) {
+      const a = (i / 30) * Math.PI * 2;
+      bulbs.push({ x: carousel.position.x + Math.cos(a) * 5.85, y: 4.72, z: carousel.position.z + Math.sin(a) * 5.85, tone: bulbTones[i % 2 ? 0 : 3] });
+    }
+    lampSpots.push({ x: carousel.position.x, y: 4.2, z: carousel.position.z, size: 15 });
+  }
+  scene.add(carousel);
+  solid(carousel.position.x, carousel.position.z, 5.6);
+
+  // ---- street furniture, bunting, fairy lights, balloons ----
   const flagShape = new THREE.Shape();
   flagShape.moveTo(-0.22, 0);
   flagShape.lineTo(0.22, 0);
@@ -202,38 +482,75 @@ export async function buildWorld(scene, loader, base = './models') {
   flagShape.closePath();
   const flagGeo = new THREE.ShapeGeometry(flagShape);
   const flagMats = tones.map((tone) => new THREE.MeshLambertMaterial({ color: tone, emissive: tone, emissiveIntensity: 0.4, side: THREE.DoubleSide }));
+  const cord = new THREE.LineBasicMaterial({ color: '#5b4b6b' });
+  const sag = (t) => 4 * t * (1 - t);
   const bunting = (z, width, y) => {
     const points = [];
     for (let i = 0; i <= 24; i += 1) {
       const t = i / 24;
-      points.push(new THREE.Vector3(lerp(-width / 2, width / 2, t), y - 4 * t * (1 - t) * 0.9, z));
+      points.push(new THREE.Vector3(lerp(-width / 2, width / 2, t), y - sag(t) * 0.9, z));
     }
-    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: '#5b4b6b' })));
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), cord));
     for (let i = 0; i < 17; i += 1) {
       const t = (i + 0.5) / 17;
       const flag = new THREE.Mesh(flagGeo, flagMats[i % flagMats.length]);
-      flag.position.set(lerp(-width / 2, width / 2, t), y - 4 * t * (1 - t) * 0.9, z);
+      flag.position.set(lerp(-width / 2, width / 2, t), y - sag(t) * 0.9, z);
       flag.userData.phase = i * 0.9 + z;
       scene.add(flag);
       animated.flags.push(flag);
     }
   };
+  // A string of fairy lights hung between two points.
+  const lightString = (ax, az, bx, bz, y, count, dip = 0.7) => {
+    const points = [];
+    for (let i = 0; i <= 16; i += 1) {
+      const t = i / 16;
+      points.push(new THREE.Vector3(lerp(ax, bx, t), y - sag(t) * dip, lerp(az, bz, t)));
+    }
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), cord));
+    for (let i = 0; i < count; i += 1) {
+      const t = (i + 0.5) / count;
+      bulbs.push({ x: lerp(ax, bx, t), y: y - sag(t) * dip - 0.08, z: lerp(az, bz, t), tone: bulbTones[(bulbs.length + i) % bulbTones.length] });
+    }
+  };
+  const lampX = STREET + 0.9;
+  let lampTop = 4.25;
   for (let z = 35; z >= -15; z -= 10) {
     for (const side of [-1, 1]) {
-      await put('city', 'streetlight', side * (STREET + 0.9), z, 4.6, side > 0 ? Math.PI : 0);
-      solid(side * (STREET + 0.9), z, 0.35);
+      const lamp = await put('city', 'streetlight', side * lampX, z, 4.6, side > 0 ? Math.PI : 0);
+      solid(side * lampX, z, 0.35);
+      const box = new THREE.Box3().setFromObject(lamp);
+      lampTop = box.max.y;
+      // The lamp head hangs over the street side of the post.
+      const headX = side > 0 ? box.min.x + 0.35 : box.max.x - 0.35;
+      lampSpots.push({ x: headX, y: box.max.y - 0.3, z, size: 6.5 });
       await put('city', 'bush', side * (STREET + 1.0), z + 3.3, 3.2);
       await put('city', 'bush', side * (STREET + 1.0), z - 3.3, 3.2);
+      if (z > -15) lightString(side * lampX, z, side * lampX, z - 10, lampTop - 0.15, 12);
     }
-    bunting(z, (STREET + 0.9) * 2, 4.25);
+    bunting(z, lampX * 2, 4.25);
   }
   for (const [x, z, turn] of [[-(STREET + 1.2), 30, Math.PI / 2], [STREET + 1.2, 20, -Math.PI / 2], [-(STREET + 1.2), 0, Math.PI / 2], [STREET + 1.2, -10, -Math.PI / 2]]) {
     await put('city', 'bench', x, z, 4.6, turn);
     solid(x, z, 0.9);
   }
+  // Lights strung from the well out to the plaza's edge, like a maypole.
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2 + 0.39;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 4.4, 6), new THREE.MeshLambertMaterial({ color: '#5b4b6b' }));
+    const px = PLAZA.x + Math.cos(a) * (PLAZA.r - 0.6);
+    const pz = PLAZA.z + Math.sin(a) * (PLAZA.r - 0.6);
+    if (Math.abs(px) < STREET + 0.5) continue;
+    pole.position.set(px, 2.2, pz);
+    pole.castShadow = true;
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), gold);
+    cap.position.set(px, 4.45, pz);
+    scene.add(pole, cap);
+    solid(px, pz, 0.3);
+    lightString(PLAZA.x, PLAZA.z, px, pz, 4.4, 14, 0.5);
+  }
   const balloonMats = ['#ffd978', '#e86f5c', '#74c2c0', '#f29ca6'].map((tone) => new THREE.MeshPhongMaterial({ color: tone, shininess: 70, specular: '#777777' }));
   const balloonGeo = new THREE.SphereGeometry(0.36, 18, 14);
-  const stringMat = new THREE.LineBasicMaterial({ color: '#5b4b6b' });
   const balloonBunch = (x, z) => {
     const bunch = new THREE.Group();
     [[0, 3.5, 0], [-0.4, 3.05, 0.1], [0.42, 3.15, -0.1], [0.05, 2.8, 0.38]].forEach(([bx, by, bz], i) => {
@@ -241,7 +558,7 @@ export async function buildWorld(scene, loader, base = './models') {
       balloon.scale.y = 1.18;
       balloon.position.set(bx, by, bz);
       balloon.castShadow = true;
-      const string = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(bx, by - 0.42, bz), new THREE.Vector3(0, 1.1, 0)]), stringMat);
+      const string = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(bx, by - 0.42, bz), new THREE.Vector3(0, 1.1, 0)]), cord);
       bunch.add(balloon, string);
     });
     bunch.position.set(x, 0, z);
@@ -296,22 +613,23 @@ export async function buildWorld(scene, loader, base = './models') {
     solid(x, z, scale * 0.22);
   }
   const clouds = [];
+  const cloudMat = shared.get('hex').clone();
+  cloudMat.fog = false;
+  cloudMat.emissive = new THREE.Color('#ffffff');
+  cloudMat.emissiveIntensity = 0.25;
   for (let i = 0; i < 16; i += 1) {
     const a = (i / 16) * Math.PI * 2 + random.range(-0.2, 0.2);
     const r = random.range(90, 210);
-    const cloud = await put('hex', random() < 0.6 ? 'cloud_big' : 'cloud_small', Math.cos(a) * r, Math.sin(a) * r, random.range(7, 13), random() * 6.28, random.range(46, 78), { cast: false });
+    const cloud = await put('hex', random() < 0.6 ? 'cloud_big' : 'cloud_small', Math.cos(a) * r, Math.sin(a) * r, random.range(7, 13), random() * 6.28, random.range(46, 78), { cast: false, skin: cloudMat });
     cloud.traverse((o) => {
-      if (o.isMesh) {
-        o.material = o.material.clone();
-        o.material.fog = false;
-        o.material.emissive = new THREE.Color('#ffffff');
-        o.material.emissiveIntensity = 0.25;
-        o.receiveShadow = false;
-      }
+      if (o.isMesh) o.receiveShadow = false;
     });
     cloud.userData.drift = random.range(0.4, 1.2);
     clouds.push(cloud);
   }
+  night.fades.push((k) => {
+    cloudMat.emissiveIntensity = lerp(0.25, 0.05, k);
+  });
 
   // ---- flowers along the street and round the well ----
   const count = 1100;
@@ -342,17 +660,153 @@ export async function buildWorld(scene, loader, base = './models') {
   }
   scene.add(stems, heads);
 
+  // ---- the lights that come on at night ----
+  // Fairy-light bulbs: small beads by day, glowing by night.
+  const bead = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' }), bulbs.length);
+  const bulbGlow = makeGlow(bulbs.length, { twinkle: 0.35, speed: 2.2, strength: 0 });
+  bulbs.forEach((bulb, i) => {
+    dummy.position.set(bulb.x, bulb.y, bulb.z);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    bead.setMatrixAt(i, dummy.matrix);
+    bead.setColorAt(i, bulb.tone);
+    bulbGlow.position.setXYZ(i, bulb.x, bulb.y, bulb.z);
+    bulbGlow.color.setXYZ(i, bulb.tone.r, bulb.tone.g, bulb.tone.b);
+    bulbGlow.size.setX(i, 1.25);
+    bulbGlow.phase.setX(i, (i * 0.37) % 1);
+  });
+  scene.add(bead, bulbGlow.points);
+  night.fades.push((k) => {
+    bead.material.color.setScalar(lerp(0.8, 1.5, k));
+    bulbGlow.setStrength(k * 0.75);
+  });
+
+  // Street lamps: a warm halo at each lamp head and a pool of light on the ground.
+  const lampGlow = makeGlow(lampSpots.length, { strength: 0 });
+  const poolCanvas = document.createElement('canvas');
+  poolCanvas.width = 128;
+  poolCanvas.height = 128;
+  {
+    const g = poolCanvas.getContext('2d');
+    const fade = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    fade.addColorStop(0, 'rgba(255, 214, 140, 1)');
+    fade.addColorStop(0.5, 'rgba(255, 190, 110, 0.4)');
+    fade.addColorStop(1, 'rgba(255, 170, 90, 0)');
+    g.fillStyle = fade;
+    g.fillRect(0, 0, 128, 128);
+  }
+  const poolGeo = new THREE.PlaneGeometry(1, 1);
+  poolGeo.rotateX(-Math.PI / 2);
+  const pools = new THREE.InstancedMesh(poolGeo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(poolCanvas), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), lampSpots.length);
+  lampSpots.forEach((spot, i) => {
+    lampGlow.position.setXYZ(i, spot.x, spot.y, spot.z);
+    lampGlow.color.setXYZ(i, 1, 0.78, 0.45);
+    lampGlow.size.setX(i, spot.size);
+    dummy.position.set(spot.x, 0.04 + i * 0.0004, spot.z);
+    dummy.scale.set(spot.size * 1.9, 1, spot.size * 1.9);
+    dummy.updateMatrix();
+    pools.setMatrixAt(i, dummy.matrix);
+  });
+  pools.renderOrder = 2;
+  scene.add(lampGlow.points, pools);
+  night.fades.push((k) => {
+    lampGlow.setStrength(k * 0.5);
+    pools.material.opacity = k * 0.32;
+    pools.visible = k > 0.003;
+  });
+
+  // Twinkles on the castle and three coloured lights that wash its walls.
+  const twinkles = makeGlow(Math.max(1, twinkleSpots.length), { twinkle: 1, speed: 2.6, star: 1, strength: 0 });
+  twinkleSpots.forEach((spot, i) => {
+    twinkles.position.setXYZ(i, spot.x, spot.y, spot.z);
+    const tone = i % 3 === 0 ? [1, 0.85, 0.55] : i % 3 === 1 ? [0.75, 0.9, 1] : [1, 0.75, 0.9];
+    twinkles.color.setXYZ(i, tone[0], tone[1], tone[2]);
+    twinkles.size.setX(i, random.range(1.6, 3.2));
+    twinkles.phase.setX(i, random());
+  });
+  scene.add(twinkles.points);
+  const washes = [['#ff7ad1', -17, 5, 24], ['#6fb6ff', 17, 5, 24], ['#c79bff', 0, 16, 34]].map(([tone, x, y, z]) => {
+    const light = new THREE.PointLight(tone, 0, 90, 1.1);
+    light.position.set(CASTLE.x + x, y, CASTLE.z + z);
+    scene.add(light);
+    return light;
+  });
+  night.fades.push((k) => {
+    twinkles.setStrength(k * 1.2);
+    washes.forEach((light, i) => {
+      light.intensity = k * (i === 2 ? 26 : 34);
+      light.visible = k > 0.003;
+    });
+  });
+
+  // Fairy dust drifting over the street at night.
+  const dustCount = 110;
+  const dust = makeGlow(dustCount, { twinkle: 0.8, speed: 3.1, star: 0.6, strength: 0 });
+  const motes = [];
+  for (let i = 0; i < dustCount; i += 1) {
+    const onPlaza = i % 3 === 0;
+    const a = random() * Math.PI * 2;
+    const r = Math.sqrt(random()) * (PLAZA.r + 3);
+    motes.push({
+      x: onPlaza ? PLAZA.x + Math.cos(a) * r : random.range(-9, 9),
+      y: random.range(0.6, 5),
+      z: onPlaza ? PLAZA.z + Math.sin(a) * r : random.range(-14, 48),
+      phase: random() * 6.28,
+      speed: random.range(0.3, 0.8),
+    });
+    dust.color.setXYZ(i, 1, 0.92, 0.6);
+    dust.size.setX(i, random.range(0.28, 0.5));
+    dust.phase.setX(i, random());
+  }
+  scene.add(dust.points);
+  night.fades.push((k) => dust.setStrength(k));
+
+  function setNight(level) {
+    if (Math.abs(level - night.level) < 0.0005 && level !== 0 && level !== 1) return;
+    night.level = level;
+    for (const fade of night.fades) fade(level);
+  }
+  for (const fade of night.fades) fade(0);
+
   function update(time, dt) {
+    glowUniforms.time.value = time;
     animated.balloons.forEach((bunch, i) => {
       bunch.rotation.z = Math.sin(time * 1.6 + i) * 0.06;
       bunch.rotation.x = Math.cos(time * 1.3 + i * 2) * 0.05;
     });
     for (const flag of animated.flags) flag.rotation.x = Math.sin(time * 3 + flag.userData.phase) * 0.35;
+    for (const pennant of animated.pennants) {
+      pennant.rotation.y = Math.sin(time * 2.2 + pennant.userData.phase) * 0.45 - 0.2;
+      pennant.rotation.x = Math.sin(time * 5 + pennant.userData.phase) * 0.12;
+    }
+    for (const spinner of animated.spinners) spinner.object.rotation[spinner.axis] += spinner.speed * dt;
+    const ring = carousel.userData.ring;
+    ring.rotation.y += dt * 0.45;
+    for (const seat of ring.children) seat.userData.horse.position.y = 1.9 + Math.sin(time * 2 + seat.userData.phase) * 0.35;
     for (const cloud of clouds) {
       cloud.position.x += cloud.userData.drift * dt;
       if (cloud.position.x > 260) cloud.position.x = -260;
     }
+    if (night.level > 0.01) {
+      motes.forEach((mote, i) => {
+        dust.position.setXYZ(
+          i,
+          mote.x + Math.sin(time * mote.speed + mote.phase) * 1.4,
+          mote.y + Math.sin(time * mote.speed * 1.7 + mote.phase * 2) * 0.6,
+          mote.z + Math.cos(time * mote.speed * 0.8 + mote.phase) * 1.4,
+        );
+      });
+      dust.position.needsUpdate = true;
+    }
   }
 
-  return { colliders, update, usesRealCastle: Boolean(castleFile), blocked };
+  return {
+    colliders,
+    update,
+    setNight,
+    blocked,
+    usesRealCastle: Boolean(castleFile),
+    castleKind: castleFile ? 'yours' : builtCastle ? 'built' : 'box',
+    carousel: { x: carousel.position.x, z: carousel.position.z },
+  };
 }
