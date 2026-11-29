@@ -192,6 +192,148 @@ async function photoBadge(url) {
   return sprite;
 }
 
+// ---- dressing the pack characters ----------------------------------------
+
+function toHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h;
+  if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+
+function fromHsl(h, s, l) {
+  const f = (n) => {
+    const k = (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+  };
+  return [f(0), f(8), f(4)];
+}
+
+// Repaints a pack texture: `cloth` replaces the greens of the original outfit,
+// `hair` replaces the darker browns (used on the head only).
+function repaint(map, { cloth, hair, skin }) {
+  const image = map.image;
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const g = canvas.getContext('2d');
+  g.drawImage(image, 0, 0);
+  const data = g.getImageData(0, 0, canvas.width, canvas.height);
+  const px = data.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const [h, sat, l] = toHsl(px[i], px[i + 1], px[i + 2]);
+    let out = null;
+    const [lo, hi] = cloth && cloth.from ? cloth.from : [60, 195];
+    if (cloth && sat > 0.22 && h > lo && h < hi) out = fromHsl(cloth.h, cloth.s, Math.min(0.95, cloth.base + l * cloth.gain));
+    else if (skin && sat > 0.22 && h > 4 && h < 38 && l < 0.58) out = fromHsl(24, 0.62, Math.min(0.86, 0.58 + l * 0.42));
+    else if (hair && sat > 0.22 && h > 4 && h < 38 && l < 0.58) out = fromHsl(hair.h, hair.s, Math.min(0.9, l * hair.gain));
+    if (out) {
+      px[i] = out[0];
+      px[i + 1] = out[1];
+      px[i + 2] = out[2];
+    }
+  }
+  g.putImageData(data, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.flipY = false;
+  return texture;
+}
+
+// A bell-shaped skirt. `pattern` paints it: 'snow' scatters snowflakes on ice blue.
+function makeSkirt(height, { top, hem, pattern, length = 0.3, flare = 0.3 }) {
+  const S = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = S;
+  canvas.height = S;
+  const g = canvas.getContext('2d');
+  const fade = g.createLinearGradient(0, 0, 0, S);
+  fade.addColorStop(0, hem);
+  fade.addColorStop(0.16, hem);
+  fade.addColorStop(0.3, top);
+  fade.addColorStop(1, top);
+  g.fillStyle = fade;
+  g.fillRect(0, 0, S, S);
+  if (pattern === 'snow') {
+    const random = seeded(12);
+    g.strokeStyle = 'rgba(255,255,255,0.95)';
+    g.lineCap = 'round';
+    for (let i = 0; i < 26; i += 1) {
+      const x = random() * S;
+      const y = 60 + random() * (S - 80);
+      const r = 5 + random() * 7;
+      g.lineWidth = 1.6;
+      for (let k = 0; k < 3; k += 1) {
+        const a = (k / 3) * Math.PI;
+        g.beginPath();
+        g.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r);
+        g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+        g.stroke();
+      }
+    }
+  } else if (pattern === 'dots') {
+    const random = seeded(4);
+    g.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 40; i += 1) {
+      g.beginPath();
+      g.arc(random() * S, 60 + random() * (S - 70), 4.5, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.repeat.set(3, 1);
+  const waist = height * 0.15;
+  const points = [];
+  for (let i = 0; i <= 10; i += 1) {
+    const t = i / 10;
+    points.push(new THREE.Vector2(waist + (height * flare - waist) * (t ** 0.7), -t * height * length));
+  }
+  const skirt = new THREE.Mesh(new THREE.LatheGeometry(points, 32), new THREE.MeshLambertMaterial({ map: texture, side: THREE.DoubleSide }));
+  skirt.castShadow = true;
+  return skirt;
+}
+
+function makeTiara(height) {
+  const tiara = new THREE.Group();
+  const gold = new THREE.MeshPhongMaterial({ color: '#f2c14e', shininess: 90, specular: '#fff3c0' });
+  const band = new THREE.Mesh(new THREE.TorusGeometry(height * 0.13, height * 0.012, 8, 24, Math.PI), gold);
+  band.rotation.x = -Math.PI / 2 + 0.5;
+  tiara.add(band);
+  for (const [x, s] of [[0, 1], [-0.055, 0.7], [0.055, 0.7]]) {
+    const point = new THREE.Mesh(new THREE.ConeGeometry(height * 0.022 * s, height * 0.075 * s, 4), gold);
+    point.position.set(height * x, height * 0.045 * s, height * 0.12);
+    tiara.add(point);
+  }
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(height * 0.02), new THREE.MeshPhongMaterial({ color: '#8fe3ff', shininess: 120, emissive: '#3fb8e6', emissiveIntensity: 0.5 }));
+  gem.position.set(0, height * 0.02, height * 0.135);
+  tiara.add(gem);
+  return tiara;
+}
+
+function makeBow(height, tone) {
+  const bow = new THREE.Group();
+  const mat = new THREE.MeshLambertMaterial({ color: tone });
+  for (const side of [-1, 1]) {
+    const loop = new THREE.Mesh(new THREE.ConeGeometry(height * 0.07, height * 0.12, 8), mat);
+    loop.rotation.z = side * Math.PI / 2;
+    loop.position.x = side * height * 0.06;
+    bow.add(loop);
+  }
+  bow.add(new THREE.Mesh(new THREE.SphereGeometry(height * 0.035, 10, 8), mat));
+  return bow;
+}
+
 export async function createScene(canvas, options = {}) {
   const random = seeded(77);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -426,18 +568,34 @@ export async function createScene(canvas, options = {}) {
   // ---- the family: rigged, animated pack characters ----
   const HIDE = /sword|shield|axe|staff|wand|crossbow|knife|dagger|spellbook|mug|quiver|arrow|throwable|smokebomb|1h_|2h_/i;
   const people = [];
-  const person = async (file, height, clipName, speed) => {
+  const person = async (file, height, clipName, speed, look = {}) => {
     const gltf = await load(`${options.charBase}/${file}.glb`);
     const model = SkeletonUtils.clone(gltf.scene);
+    const bones = {};
     model.traverse((o) => {
-      if (HIDE.test(o.name)) o.visible = false;
+      if (HIDE.test(o.name) || (look.hide && look.hide.test(o.name))) o.visible = false;
+      if (o.isBone && (o.name === 'hips' || o.name === 'head')) bones[o.name] = o;
       if (o.isMesh) {
         o.castShadow = true;
         o.receiveShadow = false;
         o.frustumCulled = false;
+        if (look.cloth || look.hair) {
+          const isHead = /_Head$/.test(o.name);
+          o.material = o.material.clone();
+          const isArm = /_Arm/.test(o.name);
+          o.material.map = repaint(o.material.map, { cloth: look.cloth, hair: isHead ? look.hair : null, skin: isArm && look.bareArms });
+        }
       }
     });
-    const box = new THREE.Box3().setFromObject(model);
+    // Measure the body itself, not hidden hats, capes or weapons.
+    const box = new THREE.Box3();
+    model.updateMatrixWorld(true);
+    model.traverse((o) => {
+      if (o.isMesh && /_(Head|Body|LegLeft|LegRight)$/.test(o.name)) {
+        o.geometry.computeBoundingBox();
+        box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));
+      }
+    });
     const natural = box.max.y - box.min.y;
     const holder = new THREE.Group();
     model.scale.setScalar(height / natural);
@@ -446,14 +604,43 @@ export async function createScene(canvas, options = {}) {
     const mixer = new THREE.AnimationMixer(model);
     const clip = THREE.AnimationClip.findByName(gltf.animations, clipName) || gltf.animations[0];
     mixer.clipAction(clip).play();
-    const entry = { holder, mixer, speed, height, clip };
+    const extras = [];
+    if (look.skirt) {
+      const skirt = makeSkirt(height, look.skirt);
+      holder.add(skirt);
+      extras.push({ object: skirt, bone: 'hips', up: height * 0.05, forward: 0 });
+    }
+    if (look.tiara) {
+      const tiara = makeTiara(height);
+      holder.add(tiara);
+      extras.push({ object: tiara, bone: 'head', up: height * (look.tiaraUp ?? 0.4), forward: height * 0.04 });
+    }
+    if (look.bow) {
+      const bow = makeBow(height, look.bow);
+      holder.add(bow);
+      extras.push({ object: bow, bone: 'head', up: height * (look.bowUp ?? 0.4), forward: 0, side: height * 0.1 });
+    }
+    const entry = { holder, mixer, speed, height, clip, bones, extras };
     people.push(entry);
     return entry;
   };
-  const marella = await person('Mage', 1.4, 'Walking_A', 1.25);
-  const mama = await person('Rogue', 1.8, 'Walking_A', 1.0);
-  const papa = await person('Barbarian', 1.95, 'Walking_A', 0.95);
-  const naenae = await person('Rogue_Hooded', 0.98, 'Running_A', 1.0);
+  const ICE = { h: 197, s: 0.78, base: 0.5, gain: 0.5 };
+  const ROSE = { h: 350, s: 0.62, base: 0.34, gain: 0.55 };
+  const PINK = { h: 328, s: 0.78, base: 0.52, gain: 0.42 };
+  const TEAL = { h: 186, s: 0.55, base: 0.2, gain: 0.6 };
+  const marella = await person('Rogue', 1.2, 'Walking_A', 1.25, {
+    hide: /Cape/, cloth: ICE, hair: { h: 28, s: 0.5, gain: 0.95 }, bareArms: true,
+    skirt: { top: '#8fd6f2', hem: '#ffffff', pattern: 'snow', length: 0.27, flare: 0.3 }, tiara: true,
+  });
+  const mama = await person('Rogue', 1.72, 'Walking_A', 1.0, {
+    hide: /Cape/, cloth: ROSE, hair: { h: 22, s: 0.4, gain: 0.5 }, bareArms: true,
+    skirt: { top: '#d9566b', hem: '#fff3ea', pattern: 'dots', length: 0.3, flare: 0.27 },
+  });
+  const papa = await person('Mage', 1.88, 'Walking_A', 0.95, { hide: /Hat|Cape/, cloth: { h: 190, s: 0.6, base: 0.26, gain: 0.7, from: [215, 320] } });
+  const naenae = await person('Rogue', 0.86, 'Running_A', 1.0, {
+    hide: /Cape/, cloth: PINK, hair: { h: 32, s: 0.55, gain: 1.1 }, bareArms: true,
+    skirt: { top: '#f58fc0', hem: '#ffffff', pattern: 'dots', length: 0.2, flare: 0.3 }, bow: '#ff6fae',
+  });
 
   let badge = null;
   if (options.papaFace) {
@@ -476,7 +663,17 @@ export async function createScene(canvas, options = {}) {
     place(mama, lead + 1.3, 1.35);
     place(naenae, lead + 0.75, 2.35);
     place(papa, lead + 1.9, -1.3);
-    for (const p of people) p.mixer.setTime(t * p.speed + p.height);
+    const at = new THREE.Vector3();
+    for (const p of people) {
+      p.mixer.setTime(t * p.speed + p.height);
+      if (!p.extras.length) continue;
+      p.holder.updateMatrixWorld(true);
+      for (const extra of p.extras) {
+        p.bones[extra.bone].getWorldPosition(at);
+        p.holder.worldToLocal(at);
+        extra.object.position.set(at.x + (extra.side || 0), at.y + extra.up, at.z + extra.forward);
+      }
+    }
 
     if (badge) {
       badge.position.set(papa.holder.position.x, papa.height + 0.55 + Math.sin(t * 2.4) * 0.05, papa.holder.position.z);
