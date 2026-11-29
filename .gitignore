@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+
+# Family media never belongs in this repo. The media lint enforces it too.
+*.jpg
+*.jpeg
+*.png
+*.heic
+*.gif
+*.webp
+*.mp4
+*.mov
+*.m4v
+family-backup-*.json

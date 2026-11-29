@@ -1,0 +1,92 @@
+name: Build and publish
+
+# Every push to main publishes the test channel at /next/.
+# /play/ (the gift channel, on Marella's iPad) is built from the `gift` branch
+# and changes only when someone runs this workflow by hand with "promote" ticked.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      promote:
+        description: 'Promote to Marella: publish a tested build to /play/'
+        type: boolean
+        default: false
+      commit:
+        description: 'Commit to promote (leave empty for the newest on main)'
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Promote to the gift branch
+        if: ${{ inputs.promote }}
+        env:
+          TARGET: ${{ inputs.commit }}
+        run: |
+          target="${TARGET:-$(git rev-parse origin/main)}"
+          git push origin "${target}:refs/heads/gift" --force
+          git fetch origin gift
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Checks
+        run: npm test
+
+      - name: Build /next/ from main
+        run: CHANNEL=next npm run build
+
+      - name: Build /play/ from gift
+        run: |
+          if git rev-parse --verify -q origin/gift >/dev/null; then
+            git worktree add ../gift origin/gift
+            (cd ../gift && npm ci && npm test && CHANNEL=play npm run build)
+            mkdir -p dist/play
+            cp -r ../gift/dist/play/. dist/play/
+          else
+            echo "No gift branch yet: /play/ stays empty until the first promotion."
+          fi
+
+      - name: Root page
+        run: |
+          cp public/root.html dist/index.html
+          touch dist/.nojekyll
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

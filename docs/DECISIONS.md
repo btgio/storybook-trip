@@ -1,0 +1,49 @@
+# Decisions
+
+The lead architect records decisions here. Agents propose a contract change by adding
+an entry under "Proposed" at the bottom; the lead moves it up when approved.
+After Dec 10, contract changes are additive only.
+
+## Approved
+
+**D-001 Rendering.** Canvas 2D for everything that can appear in a postcard. DOM only for
+the HUD, parent menus, file pickers and the Time Tear video viewer. Art is authored as SVG,
+rasterized once per scene into sprites, with paper grain and shadows baked in.
+
+**D-002 Libraries.** Keep GSAP (core, MotionPath, CustomEase) and Tweakpane (`next`
+channel only). No anime.js, Konva, Proton, two.js, lottie-web or three.js. Springs and
+particles are our own code.
+
+**D-003 Two channels.** `main` publishes to `/next/` (test iPad). The `gift` branch
+publishes to `/play/` (Marella's iPad) and moves only by a manual promotion.
+
+**D-004 Minimum system.** iPadOS 16.4. A friendly card below that. Build target `safari16.4`.
+
+**D-005 Landscape.** iPadOS ignores the manifest orientation. In portrait the game shows
+a "turn me sideways" card and pauses.
+
+**D-006 Network.** None, except `src/platform/pwa.js` re-checking the game's own service
+worker for an update. Enforced by the network lint and by `connect-src 'self'`.
+
+**D-007 Backup.** One `.json` file. Videos are included only when they total under 100 MB.
+
+**D-008 Original designs.** Real park and land names may appear as plain text labels.
+Every character, emblem, vehicle and building is an original design. Four spec details
+were changed to satisfy this: the Galaxy Coaster entrance is a ringed observatory; the
+Ghost Manor vehicle is a moonlit sleigh-carriage; Cousin Snowman says "You found me!
+High-five, snow-five!"; Glow-Wing flies over glowing cloud-islands.
+
+**D-009 Vintage cartoon intro.** The black-and-white 1928 to 1930 cameo appears in the
+Cartoon Runaway Train intro only, drawn only from `docs/vintage-feature-list.md`, and
+ships only if it passes the Dec 20 audit. An original rubber-hose duo is built alongside
+and ships if the cameo fails or runs late. No other cameos.
+
+**D-010 Budget.** $0 beyond the owner's Claude subscription. No paid services, hosts or
+libraries. If a usage limit is reached, work pauses and the cut list applies.
+
+**D-011 The address never changes.** After the gift is installed, the GitHub account
+name, repo name and `/play/` path are frozen. Saved family data belongs to that address.
+
+## Proposed
+
+(none)

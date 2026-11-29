@@ -1,0 +1,17 @@
+{
+  "name": "storybook-trip",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "An offline storybook game for one family. A handmade gift.",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "lint": "node tools/lint-media.mjs && node tools/lint-network.mjs",
+    "test": "npm run lint",
+    "serve": "node tools/serve.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "sharp": "^0.34.0"
+  }
+}

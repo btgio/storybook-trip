@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Milestone 0 placeholder icon: an open pop-up book with paper hills and a star.
+       Original design. The DESIGN agent will replace it. Full-bleed background, no transparency. -->
+  <rect width="512" height="512" fill="#f6ead3"/>
+  <circle cx="256" cy="232" r="176" fill="#8fc1d4"/>
+  <path d="M96 300 Q176 208 256 284 Q336 196 416 300 L416 344 L96 344 Z" fill="#7fa66a"/>
+  <path d="M132 316 Q204 252 256 304 Q316 244 380 316 L380 344 L132 344 Z" fill="#9dbf86"/>
+  <path d="M256 104 L275 160 L334 160 L286 195 L304 251 L256 216 L208 251 L226 195 L178 160 L237 160 Z" fill="#e9b44c"/>
+  <path d="M64 340 L256 372 L256 440 L64 404 Z" fill="#fffaf0"/>
+  <path d="M448 340 L256 372 L256 440 L448 404 Z" fill="#fffaf0"/>
+  <path d="M64 404 L256 440 L448 404 L448 420 L256 458 L64 420 Z" fill="#c8553d"/>
+  <path d="M256 372 L256 440" stroke="#ead7b4" stroke-width="6" stroke-linecap="round"/>
+  <path d="M96 362 L224 384 M96 382 L224 404 M288 384 L416 362 M288 404 L416 382" stroke="#ead7b4" stroke-width="5" stroke-linecap="round"/>
+</svg>
