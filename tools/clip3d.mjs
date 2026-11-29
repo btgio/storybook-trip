@@ -46,6 +46,7 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{
 const ASSETS = {
   '/assets/hex/': path.join(assetsRoot, 'KayKit-Medieval-Hexagon-Pack-1.0/addons/kaykit_medieval_hexagon_pack/Assets/gltf/'),
   '/assets/chars/': path.join(assetsRoot, 'KayKit-Character-Pack-Adventures-1.0/addons/kaykit_character_pack_adventures/Characters/gltf/'),
+  '/assets/city/': path.join(assetsRoot, 'KayKit-City-Builder-Bits-1.0/addons/kaykit_city_builder_bits/Assets/gltf/'),
 };
 const TYPES = { '.gltf': 'model/gltf+json', '.glb': 'model/gltf-binary', '.bin': 'application/octet-stream', '.png': 'image/png', '.jpg': 'image/jpeg' };
 const server = createServer(async (req, res) => {
