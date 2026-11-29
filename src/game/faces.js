@@ -1,8 +1,9 @@
 // Family faces.
 //
-// A grown-up picks a photo on this iPad, slides and zooms it so the face sits
-// inside an oval, and the result is kept in this device's own storage and
-// painted onto the front of a character's head. It is never sent anywhere.
+// A grown-up picks a photo on this iPad and slides and zooms it so the whole
+// head, hair and all, sits inside an outline. The head is cut out of its
+// background on the iPad, kept in this device's own storage, and worn by a
+// character as a cut-out photo head. It is never sent anywhere.
 //
 // Everything here is written to be forgiving on iPad Safari: photos are opened
 // three different ways before giving up, very large photos are shrunk first,
@@ -10,12 +11,18 @@
 // version of Safari can keep.
 
 import * as THREE from 'three';
+import { personMask } from './cutout.js';
 
 const DB_NAME = 'omft';
 const STORE = 'faces';
 const SIZE = 512;
 const WORK = 1400; // photos are shrunk to this many pixels on the long side
-const OVAL = { rx: 0.34, ry: 0.44 }; // the face oval, as a share of the square
+const OVAL = { rx: 0.34, ry: 0.44 }; // the face oval for round stand-in heads
+// The head outline, as shares of the square: half-width, half-height, and how
+// much narrower the chin is than the crown. Roomy when the background can be
+// removed for real; snug when the outline is the only cut there is.
+const ROOMY = { a: 0.4, b: 0.485, k: 0.17 };
+const SNUG = { a: 0.36, b: 0.47, k: 0.13 };
 
 // ---- storage ---------------------------------------------------------------
 
@@ -183,11 +190,24 @@ async function toWorkCanvas(source) {
   return canvas;
 }
 
-// ---- lining the face up ---------------------------------------------------------
+// ---- lining the head up ---------------------------------------------------------
 
-// Shows the photo in a square with an oval guide. The grown-up drags and
-// zooms until the face fills the oval, then taps "Use this face".
-// Returns the cropped square as saved text, or null if they cancel.
+function eggPath(g, size, shape) {
+  g.beginPath();
+  for (let i = 0; i <= 72; i += 1) {
+    const t = (i / 72) * Math.PI * 2;
+    const x = size / 2 + Math.cos(t) * shape.a * size * (1 - shape.k * Math.sin(t));
+    const y = size / 2 + Math.sin(t) * shape.b * size;
+    if (i === 0) g.moveTo(x, y);
+    else g.lineTo(x, y);
+  }
+  g.closePath();
+}
+
+// Shows the photo in a square with a head-shaped outline. The grown-up drags
+// and zooms until the whole head fits, then taps "Use this head". Meanwhile
+// the iPad works out where the person is, so the background can be removed.
+// Returns what to save (text), or null if they cancel.
 export async function adjustFace(file, ui, name = '') {
   const work = await toWorkCanvas(file);
   return new Promise((resolve) => {
@@ -197,52 +217,127 @@ export async function adjustFace(file, ui, name = '') {
     overlay.innerHTML = `
       <div class="sheet">
         <h2></h2>
-        <p>Slide the photo with one finger and pinch (or use the slider) until the face fills the oval.</p>
+        <p>Slide the photo with one finger and pinch (or use the slider) until the whole head, hair to chin, fits inside the outline.</p>
         <canvas class="crop" width="${VIEW * 2}" height="${VIEW * 2}"></canvas>
+        <div class="note">Finding the head…</div>
         <input class="zoom" type="range" min="0" max="1000" value="0" aria-label="Zoom">
         <div class="foot">
           <button class="wide remove cancel">Cancel</button>
-          <button class="wide use">Use this face</button>
+          <button class="wide use">Use this head</button>
         </div>
       </div>`;
-    overlay.querySelector('h2').textContent = name ? `Line up ${name}'s face` : 'Line up the face';
+    overlay.querySelector('h2').textContent = name ? `Line up ${name}'s head` : 'Line up the head';
     ui.appendChild(overlay);
     const canvas = overlay.querySelector('.crop');
     const slider = overlay.querySelector('.zoom');
+    const note = overlay.querySelector('.note');
     const g = canvas.getContext('2d');
     const S = canvas.width;
+    const scratch = document.createElement('canvas');
+    let mask = null;
+    let open = true;
 
     // The photo is drawn so that `side` of its pixels fill the square, centred on (cx, cy).
     const fit = Math.min(work.width, work.height);
-    const state = { cx: work.width / 2, cy: work.height * 0.45, side: fit * 0.8 };
-    const minSide = fit * 0.12;
-    const maxSide = Math.max(work.width, work.height) * 1.15;
+    const state = { cx: work.width / 2, cy: work.height * 0.5, side: fit * 1.04 };
+    const minSide = fit * 0.15;
+    const maxSide = Math.max(work.width, work.height) * 1.6;
     const zoomToSide = (v) => maxSide * (minSide / maxSide) ** (v / 1000);
     const sideToZoom = (side) => (1000 * Math.log(side / maxSide)) / Math.log(minSide / maxSide);
     slider.value = String(Math.round(sideToZoom(state.side)));
+    const shape = () => (mask ? ROOMY : SNUG);
 
-    const paint = (target, size, guide) => {
-      target.fillStyle = '#e9d9bd';
-      target.fillRect(0, 0, size, size);
+    const place = (target, size, picture) => {
       const k = size / state.side;
-      target.drawImage(work, (0 - (state.cx - state.side / 2)) * k, (0 - (state.cy - state.side / 2)) * k, work.width * k, work.height * k);
-      if (!guide) return;
-      target.save();
-      target.fillStyle = 'rgba(59, 47, 42, 0.55)';
-      target.beginPath();
-      target.rect(0, 0, size, size);
-      target.ellipse(size / 2, size / 2, size * OVAL.rx, size * OVAL.ry, 0, 0, Math.PI * 2, true);
-      target.fill('evenodd');
-      target.strokeStyle = '#fffaf0';
-      target.lineWidth = size * 0.008;
-      target.setLineDash([size * 0.03, size * 0.02]);
-      target.beginPath();
-      target.ellipse(size / 2, size / 2, size * OVAL.rx, size * OVAL.ry, 0, 0, Math.PI * 2);
-      target.stroke();
-      target.restore();
+      target.drawImage(picture, (0 - (state.cx - state.side / 2)) * k, (0 - (state.cy - state.side / 2)) * k, work.width * k, work.height * k);
     };
-    const draw = () => paint(g, S, true);
+    // Draws just the part that will be kept: inside the outline, background removed.
+    const kept = (size, alphaOnly = false) => {
+      scratch.width = size;
+      scratch.height = size;
+      const c = scratch.getContext('2d');
+      c.clearRect(0, 0, size, size);
+      if (alphaOnly) {
+        c.fillStyle = '#ffffff';
+        c.fillRect(0, 0, size, size);
+      } else {
+        place(c, size, work);
+      }
+      c.globalCompositeOperation = 'destination-in';
+      if (mask) place(c, size, mask);
+      eggPath(c, size, shape());
+      c.fillStyle = '#000000';
+      c.fill();
+      c.globalCompositeOperation = 'source-over';
+      return scratch;
+    };
+    const draw = () => {
+      g.fillStyle = '#e9d9bd';
+      g.fillRect(0, 0, S, S);
+      // The rest of the photo, faint, so it is easy to see where you are.
+      g.globalAlpha = 0.3;
+      place(g, S, work);
+      g.globalAlpha = 1;
+      g.drawImage(kept(S), 0, 0);
+      g.save();
+      g.strokeStyle = '#fffaf0';
+      g.lineWidth = S * 0.008;
+      g.setLineDash([S * 0.03, S * 0.02]);
+      eggPath(g, S, shape());
+      g.stroke();
+      g.restore();
+    };
     draw();
+
+    // A first guess at where the head is, from the shape of the person: the
+    // head is the top of the shape, down to where the shoulders spread out.
+    const guess = (found) => {
+      const w = found.width;
+      const h = found.height;
+      const px = found.getContext('2d').getImageData(0, 0, w, h).data;
+      const rows = [];
+      for (let y = 0; y < h; y += 1) {
+        let left = -1;
+        let right = -1;
+        for (let x = 0; x < w; x += 1) {
+          if (px[(y * w + x) * 4 + 3] > 128) {
+            if (left < 0) left = x;
+            right = x;
+          }
+        }
+        rows.push(left < 0 ? null : { left, right, width: right - left + 1 });
+      }
+      const top = rows.findIndex((row) => row && row.width > w * 0.04);
+      if (top < 0) return;
+      let widest = 0;
+      let mid = 0;
+      let count = 0;
+      for (let y = top; y < Math.min(h, top + h * 0.34); y += 1) {
+        const row = rows[y];
+        if (!row) continue;
+        // Shoulders: a sudden spread well past the widest part of the head so far.
+        if (y > top + h * 0.12 && row.width > widest * 1.45) break;
+        widest = Math.max(widest, row.width);
+        mid += (row.left + row.right) / 2;
+        count += 1;
+      }
+      if (!count || widest < w * 0.06) return;
+      const toWork = work.width / w;
+      const headTall = widest * 1.4 * toWork;
+      state.side = Math.min(maxSide, Math.max(minSide, headTall / (ROOMY.b * 2 * 0.97)));
+      state.cx = (mid / count) * toWork;
+      state.cy = top * toWork + headTall * 0.5 - state.side * 0.005;
+      slider.value = String(Math.round(sideToZoom(state.side)));
+    };
+    let touched = false;
+
+    personMask(work).then((found) => {
+      if (!open) return;
+      mask = found;
+      if (found && !touched) guess(found);
+      note.textContent = found ? 'Background removed.' : 'Tip: a photo against a plain wall cuts out best.';
+      draw();
+    });
 
     const pointers = new Map();
     let pinch = 0;
@@ -251,6 +346,7 @@ export async function adjustFace(file, ui, name = '') {
       return Math.hypot(a.x - b.x, a.y - b.y);
     };
     canvas.addEventListener('pointerdown', (event) => {
+      touched = true;
       canvas.setPointerCapture(event.pointerId);
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       if (pointers.size === 2) pinch = spread();
@@ -281,26 +377,121 @@ export async function adjustFace(file, ui, name = '') {
     canvas.addEventListener('pointerup', lift);
     canvas.addEventListener('pointercancel', lift);
     slider.addEventListener('input', () => {
+      touched = true;
       state.side = zoomToSide(Number(slider.value));
       draw();
     });
 
     const close = (result) => {
+      open = false;
       overlay.remove();
       resolve(result);
     };
     overlay.querySelector('.cancel').addEventListener('click', () => close(null));
     overlay.querySelector('.use').addEventListener('click', () => {
+      // Saved as two small pictures: the square photo, and the shape to cut it to.
       const out = document.createElement('canvas');
       out.width = SIZE;
       out.height = SIZE;
-      paint(out.getContext('2d'), SIZE, false);
-      close(out.toDataURL('image/jpeg', 0.9));
+      const c = out.getContext('2d');
+      c.fillStyle = '#e9d9bd';
+      c.fillRect(0, 0, SIZE, SIZE);
+      place(c, SIZE, work);
+      const photo = out.toDataURL('image/jpeg', 0.9);
+      const cut = kept(256, true).toDataURL('image/png');
+      close(JSON.stringify({ v: 2, photo, cut }));
     });
   });
 }
 
-// ---- the face on the head ---------------------------------------------------------
+// ---- turning a saved head into something to draw ---------------------------------
+
+// Older builds saved a bare picture; newer ones save a photo plus its cut-out shape.
+function unpack(saved) {
+  if (typeof saved === 'string' && saved[0] === '{') {
+    try {
+      const data = JSON.parse(saved);
+      if (data && data.photo) return { photo: data.photo, cut: data.cut || null };
+    } catch {
+      /* fall through */
+    }
+    return { photo: null, cut: null };
+  }
+  return { photo: saved, cut: null };
+}
+
+// The cut-out photo head for a pack character: the whole head with its hair,
+// background removed, with a thin white edge like a paper cut-out.
+// Returns a texture, or null when there is no photo or it will not open.
+export async function headTexture(saved) {
+  if (!saved) return null;
+  const { photo, cut } = unpack(saved);
+  if (!photo) return null;
+  let picture = null;
+  let shapePicture = null;
+  try {
+    picture = await openPicture(photo);
+    if (cut) shapePicture = await openPicture(cut);
+  } catch {
+    return null;
+  }
+  const head = document.createElement('canvas');
+  head.width = SIZE;
+  head.height = SIZE;
+  const h = head.getContext('2d');
+  h.drawImage(picture, 0, 0, SIZE, SIZE);
+  h.globalCompositeOperation = 'destination-in';
+  if (shapePicture) {
+    h.imageSmoothingQuality = 'high';
+    h.drawImage(shapePicture, 0, 0, SIZE, SIZE);
+  } else {
+    eggPath(h, SIZE, SNUG);
+    h.fill();
+  }
+  h.globalCompositeOperation = 'source-over';
+  if (picture.close) picture.close();
+
+  // A white silhouette, stamped in a ring, makes the paper edge.
+  const white = document.createElement('canvas');
+  white.width = SIZE;
+  white.height = SIZE;
+  const w = white.getContext('2d');
+  w.drawImage(head, 0, 0);
+  w.globalCompositeOperation = 'source-in';
+  w.fillStyle = '#fffaf0';
+  w.fillRect(0, 0, SIZE, SIZE);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = SIZE;
+  canvas.height = SIZE;
+  const g = canvas.getContext('2d');
+  const inset = SIZE * 0.03;
+  const inner = SIZE - inset * 2;
+  const edge = SIZE * 0.014;
+  for (let i = 0; i < 16; i += 1) {
+    const a = (i / 16) * Math.PI * 2;
+    g.drawImage(white, inset + Math.cos(a) * edge, inset + Math.sin(a) * edge, inner, inner);
+  }
+  g.drawImage(head, inset, inset, inner, inner);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+// A flat card that wears the cut-out head. `size` is its height in metres.
+export function makeHeadCard(size) {
+  const material = new THREE.MeshBasicMaterial({ transparent: false, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide });
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(size, size), material);
+  card.visible = false;
+  card.userData.setTexture = (texture) => {
+    if (material.map) material.map.dispose();
+    material.map = texture;
+    material.needsUpdate = true;
+    card.visible = Boolean(texture);
+  };
+  return card;
+}
 
 function drawnFace(g) {
   g.fillStyle = '#3b2f2a';
@@ -323,146 +514,48 @@ function drawnFace(g) {
   g.stroke();
 }
 
-// Draws a saved face onto a square canvas with soft oval edges.
-// Throws if the picture will not open.
-async function ovalPhoto(saved, matchSkin = null) {
+// For round stand-in heads and dropped-in models: the photo with soft oval
+// edges on a curved patch. With no photo, or a photo that will not open, a
+// friendly drawn face is used. Returns { texture, isPhoto }.
+export async function faceTexture(saved) {
   const canvas = document.createElement('canvas');
   canvas.width = SIZE;
   canvas.height = SIZE;
   const g = canvas.getContext('2d');
-  const picture = await openPicture(saved);
-  g.drawImage(picture, 0, 0, SIZE, SIZE);
-  if (picture.close) picture.close();
-  // The person's own skin tone, taken from the cheeks and nose.
-  const patch = g.getImageData(Math.round(SIZE * 0.36), Math.round(SIZE * 0.48), Math.round(SIZE * 0.28), Math.round(SIZE * 0.2)).data;
-  const tone = [0, 0, 0];
-  for (let i = 0; i < patch.length; i += 4) {
-    tone[0] += patch[i];
-    tone[1] += patch[i + 1];
-    tone[2] += patch[i + 2];
-  }
-  const n = patch.length / 4;
-  for (let k = 0; k < 3; k += 1) tone[k] = Math.max(1, tone[k] / n);
-  if (matchSkin) {
-    // Nudge the photo's light and colour toward the character's skin, so a
-    // photo taken in a dim room does not look like a dark mask.
-    const want = [parseInt(matchSkin.slice(1, 3), 16), parseInt(matchSkin.slice(3, 5), 16), parseInt(matchSkin.slice(5, 7), 16)];
-    const light = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
-    const lift = Math.min(1.8, Math.max(0.75, 1 + (light(want) / light(tone) - 1) * 0.8));
-    // Mostly a change of brightness, with only a hint of colour correction.
-    const gain = want.map((v, k) => lift * (1 + (v / tone[k] / (light(want) / light(tone)) - 1) * 0.25));
-    const all = g.getImageData(0, 0, SIZE, SIZE);
-    const px = all.data;
-    for (let i = 0; i < px.length; i += 4) {
-      px[i] = Math.min(255, px[i] * gain[0]);
-      px[i + 1] = Math.min(255, px[i + 1] * gain[1]);
-      px[i + 2] = Math.min(255, px[i + 2] * gain[2]);
-    }
-    g.putImageData(all, 0, 0);
-    for (let k = 0; k < 3; k += 1) tone[k] = Math.min(255, tone[k] * gain[k]);
-  }
-  // Fade the photo out toward the edge of the oval so it melts into the head.
-  g.save();
-  g.globalCompositeOperation = 'destination-in';
-  g.translate(SIZE / 2, SIZE / 2);
-  g.scale(OVAL.rx / OVAL.ry, 1);
-  const reach = SIZE * OVAL.ry * 1.06;
-  const mask = g.createRadialGradient(0, 0, reach * 0.7, 0, 0, reach);
-  mask.addColorStop(0, 'rgba(0,0,0,1)');
-  mask.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = mask;
-  g.fillRect(-SIZE, -SIZE, SIZE * 2, SIZE * 2);
-  g.restore();
-  return { canvas, tone: tone.map((v) => Math.round(v)) };
-}
-
-// Turns a saved face (or nothing) into a texture.
-// With no photo, or a photo that will not open, a friendly drawn face is used
-// so a head is never blank. Returns { texture, isPhoto }.
-//
-// `wrap` is for the pack characters, whose cartoon eyes and nose stick out:
-// the texture then covers the whole front of the head in skin colour with
-// the photo in the middle, so the cartoon face is hidden behind it.
-//   wrap = { aspect: width / height of the patch, skin: the character's skin colour }
-export async function faceTexture(saved, wrap = null) {
-  let photo = null;
-  if (saved) {
+  let isPhoto = false;
+  const { photo } = saved ? unpack(saved) : { photo: null };
+  if (photo) {
     try {
-      photo = await ovalPhoto(saved, wrap ? wrap.skin : null);
+      const picture = await openPicture(photo);
+      g.drawImage(picture, 0, 0, SIZE, SIZE);
+      if (picture.close) picture.close();
+      g.save();
+      g.globalCompositeOperation = 'destination-in';
+      g.translate(SIZE / 2, SIZE / 2);
+      g.scale(OVAL.rx / OVAL.ry, 1);
+      const reach = SIZE * OVAL.ry * 1.06;
+      const fade = g.createRadialGradient(0, 0, reach * 0.74, 0, 0, reach);
+      fade.addColorStop(0, 'rgba(0,0,0,1)');
+      fade.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = fade;
+      g.fillRect(-SIZE, -SIZE, SIZE * 2, SIZE * 2);
+      g.restore();
+      isPhoto = true;
     } catch {
-      photo = null;
+      g.clearRect(0, 0, SIZE, SIZE);
     }
   }
-  let canvas = null;
-  if (photo && wrap) {
-    const H = 400;
-    const W = Math.round(H * wrap.aspect);
-    canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
-    const g = canvas.getContext('2d');
-    g.fillStyle = wrap.skin;
-    g.fillRect(0, 0, W, H);
-    // The person's skin tone spreads out from the face and eases into the character's.
-    g.save();
-    g.translate(W / 2, H / 2);
-    g.scale(0.78, 1);
-    const spread = g.createRadialGradient(0, 0, H * 0.34, 0, 0, H * 0.8);
-    spread.addColorStop(0, `rgba(${photo.tone.join(',')},1)`);
-    spread.addColorStop(1, `rgba(${photo.tone.join(',')},0)`);
-    g.fillStyle = spread;
-    g.fillRect(-W, -H, W * 2, H * 2);
-    g.restore();
-    // The photo: a touch taller than the patch so the oval runs chin to fringe.
-    const tall = H * 1.3;
-    const wide = tall * 1.08;
-    g.drawImage(photo.canvas, (W - wide) / 2, (H - tall) / 2, wide, tall);
-    // Soft edges all round so the patch melts into the head.
-    g.globalCompositeOperation = 'destination-in';
-    const across = g.createLinearGradient(0, 0, W, 0);
-    across.addColorStop(0, 'rgba(0,0,0,0)');
-    across.addColorStop(0.1, 'rgba(0,0,0,1)');
-    across.addColorStop(0.9, 'rgba(0,0,0,1)');
-    across.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = across;
-    g.fillRect(0, 0, W, H);
-    const down = g.createLinearGradient(0, 0, 0, H);
-    down.addColorStop(0, 'rgba(0,0,0,0)');
-    down.addColorStop(0.08, 'rgba(0,0,0,1)');
-    down.addColorStop(0.8, 'rgba(0,0,0,1)');
-    down.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = down;
-    g.fillRect(0, 0, W, H);
-  } else if (photo) {
-    canvas = photo.canvas;
-  } else {
-    canvas = document.createElement('canvas');
-    canvas.width = SIZE;
-    canvas.height = SIZE;
-    drawnFace(canvas.getContext('2d'));
-  }
+  if (!isPhoto) drawnFace(g);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
-  return { texture, isPhoto: Boolean(photo) };
+  return { texture, isPhoto };
 }
 
-// For the pack characters: a shell just in front of the whole face, from the
-// chin up to the fringe and round to the cheeks. Sizes are in the pack's own
-// units (the head is about one unit wide); `scale` converts to metres.
-export const KIT_FACE = { centerY: 1.55, radius: 0.545, side: 1.08, up: 0.42, down: 0.72, skin: '#f7c5a2' };
-export function makeFaceShell(scale) {
-  const { radius, side, up, down } = KIT_FACE;
-  const patch = makeFacePatch(radius * scale, { wide: side, top: up, bottom: down });
-  patch.userData.wrap = { aspect: (side * 2) / (up + down), skin: KIT_FACE.skin };
-  return patch;
-}
-
-// A curved patch that sits on the front of a head. `radius` is the head's
-// half-width. `wide` is how far it wraps to each side and `top` / `bottom`
-// how far above and below the middle, all as angles in radians.
-export function makeFacePatch(radius, { wide = 0.86, tall = 1.0, top = tall, bottom = tall } = {}) {
-  const geometry = new THREE.SphereGeometry(radius, 32, 24, Math.PI / 2 - wide, wide * 2, Math.PI / 2 - top, top + bottom);
+// A curved patch that sits on the front of a round head. `radius` is the
+// head's half-width; `wide` and `tall` are how far it wraps, in radians.
+export function makeFacePatch(radius, { wide = 0.86, tall = 1.0 } = {}) {
+  const geometry = new THREE.SphereGeometry(radius, 28, 24, Math.PI / 2 - wide, wide * 2, Math.PI / 2 - tall, tall * 2);
   const material = new THREE.MeshLambertMaterial({
     transparent: true,
     depthWrite: false,

@@ -4,13 +4,15 @@
 //   1. a model you dropped into a slot (models/hero.glb and so on);
 //   2. a dressed, animated character from the public-domain KayKit pack;
 //   3. if neither can load, a simple capsule stand-in.
-// Either way the person can wear a photo face on the front of the head.
+// A pack character with a photo wears it as a cut-out photo head: the whole
+// head, hair and all, in place of the cartoon head, always turned to face the
+// camera. Stand-ins and dropped-in models wear the photo as a face patch.
 // A person stands with feet at the origin and faces +z.
 
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { makeBow, makeSkirt, makeTiara, repaint } from './dress.js';
-import { KIT_FACE, faceTexture, makeFacePatch, makeFaceShell } from './faces.js';
+import { faceTexture, headTexture, makeFacePatch, makeHeadCard } from './faces.js';
 import { castShadows, fitToHeight } from './slots.js';
 import { smooth } from './util.js';
 
@@ -101,8 +103,11 @@ function kitBody(kit, height, look, id) {
   const holder = new THREE.Group();
   holder.add(model);
   holder.updateMatrixWorld(true);
-  const head = measure(/_Head$/);
-  return { holder, model, bones, head, scale: model.scale.y, lift: model.position.y };
+  const headMeshes = [];
+  model.traverse((o) => {
+    if (o.isMesh && /_Head$/.test(o.name)) headMeshes.push(o);
+  });
+  return { holder, model, bones, headMeshes, scale: model.scale.y, lift: model.position.y };
 }
 
 export async function makePerson({ id, height, color, gltf = null, kit = null, look = null }) {
@@ -110,6 +115,7 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
   const pivot = new THREE.Group(); // bobs and leans
   root.add(pivot);
   const face = { patch: null, ownFace: false };
+  let kitHead = null;
   let mixer = null;
   const actions = { idle: null, walk: null, run: null, cheer: null };
   const isModel = Boolean(gltf);
@@ -143,35 +149,39 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
     const made = kitBody(kit, height, look, id);
     pivot.add(made.holder);
     root.updateMatrixWorld(true);
-    // A shell over the whole cartoon face, sized from the pack's head shape.
-    face.patch = makeFaceShell(made.scale);
-    face.patch.position.set(0, made.lift + KIT_FACE.centerY * made.scale, 0);
-    pivot.add(face.patch);
-    const extras = [];
+    const s = made.scale;
+    const at = (x, y, z) => new THREE.Vector3(x * s, made.lift + y * s, z * s);
+    kitHead = { meshes: made.headMeshes, bone: made.bones.head, rig: new THREE.Group(), card: null, extras: [], rest: new THREE.Vector3(), wearing: false };
+    if (kitHead.bone) kitHead.bone.getWorldPosition(kitHead.rest);
+    pivot.add(kitHead.rig);
+    // The photo head is a little bigger than the cartoon one, bobblehead style,
+    // and sits just in front of the neck so the collar never hides the chin.
+    const CARD = 1.24; // height in pack units (the cartoon head is about 1.1)
+    kitHead.card = makeHeadCard(CARD * s);
+    kitHead.card.position.set(0, 0, 0.3 * s);
+    kitHead.rig.add(kitHead.card);
+    kitHead.center = at(0, 1.2 + CARD * 0.47, 0); // chin rests about on the collar
     if (look.skirt && made.bones.hips) {
       const skirt = makeSkirt(height, look.skirt);
-      const at = made.bones.hips.getWorldPosition(new THREE.Vector3());
-      skirt.position.set(at.x, at.y + height * 0.05, at.z);
+      const hips = made.bones.hips.getWorldPosition(new THREE.Vector3());
+      skirt.position.set(hips.x, hips.y + height * 0.05, hips.z);
       pivot.add(skirt);
-      extras.push([skirt, made.bones.hips]);
+      made.bones.hips.attach(skirt);
     }
-    if (look.tiara) {
-      const tiara = makeTiara(height);
-      tiara.position.set(0, made.lift + 2.04 * made.scale, 0.14 * made.scale);
-      pivot.add(tiara);
-      extras.push([tiara, made.bones.head]);
-    }
-    if (look.bow) {
-      const bow = makeBow(height, look.bow);
-      bow.position.set(0.3 * made.scale, made.lift + 2.14 * made.scale, 0.12 * made.scale);
-      pivot.add(bow);
-      extras.push([bow, made.bones.head]);
-    }
-    extras.push([face.patch, made.bones.head]);
-    root.updateMatrixWorld(true);
-    // Pin each extra to its bone so it moves with the animation.
-    for (const [object, bone] of extras) if (bone) bone.attach(object);
-    face.ownFace = true; // the pack's cartoon face shows until a photo is chosen
+    // A tiara or bow has two places: on the cartoon head (pinned to the head
+    // bone), or on top of the photo head (pinned to the card).
+    const addExtra = (object, onCartoon, onCard) => {
+      object.position.copy(onCartoon);
+      pivot.add(object);
+      if (kitHead.bone) kitHead.bone.attach(object);
+      kitHead.extras.push({
+        object,
+        cartoon: { position: object.position.clone(), quaternion: object.quaternion.clone(), scale: object.scale.clone() },
+        card: onCard.multiplyScalar(s),
+      });
+    };
+    if (look.tiara) addExtra(makeTiara(height), at(0, 2.04, 0.14), new THREE.Vector3(0, CARD * 0.3, 0.34));
+    if (look.bow) addExtra(makeBow(height, look.bow), at(0.3, 2.14, 0.12), new THREE.Vector3(CARD * 0.24, CARD * 0.4, 0.34));
     clips = kit.animations || [];
     animated = made.model;
   } else {
@@ -207,15 +217,46 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
   const state = { phase: Math.random() * 6, moving: 0, cheer: 0, cheerLength: 1, hop: 0 };
   const hasWalk = Boolean(mixer && actions.walk);
 
+  // Shows or hides the cartoon head. Hidden, it still casts its shadow.
+  function wearPhotoHead(wearing) {
+    kitHead.wearing = wearing;
+    for (const mesh of kitHead.meshes) {
+      mesh.material.colorWrite = !wearing;
+      mesh.material.depthWrite = !wearing;
+    }
+    for (const extra of kitHead.extras) {
+      if (wearing) {
+        kitHead.rig.add(extra.object);
+        extra.object.position.copy(extra.card);
+        extra.object.quaternion.identity();
+        extra.object.scale.setScalar(1.15);
+      } else if (kitHead.bone) {
+        kitHead.bone.add(extra.object);
+        extra.object.position.copy(extra.cartoon.position);
+        extra.object.quaternion.copy(extra.cartoon.quaternion);
+        extra.object.scale.copy(extra.cartoon.scale);
+      }
+    }
+  }
+
   async function setFace(saved) {
-    const wrap = face.patch.userData.wrap || null;
-    const { texture, isPhoto } = await faceTexture(saved, wrap);
+    if (kitHead) {
+      const texture = await headTexture(saved);
+      kitHead.card.userData.setTexture(texture);
+      wearPhotoHead(Boolean(texture));
+      return Boolean(texture);
+    }
+    const { texture, isPhoto } = await faceTexture(saved);
     face.patch.userData.setTexture(texture);
     face.patch.visible = isPhoto || !face.ownFace;
-    // A photo is lifted a little so it is not lost in shade. On the pack
-    // characters only slightly, so it still matches the skin around it.
-    face.patch.material.emissiveIntensity = wrap ? 0.05 : isPhoto ? 0.35 : 0.15;
+    // A drawn face needs no boost; a photo is lifted a little so it is not lost in shade.
+    face.patch.material.emissiveIntensity = isPhoto ? 0.35 : 0.15;
     return isPhoto;
+  }
+
+  // Photo heads are not lit by the scene, so the game dims them a little at night.
+  function setShade(color) {
+    if (kitHead) kitHead.card.material.color.copy(color);
   }
 
   // A happy moment: arms up (or a hop for stand-ins).
@@ -228,7 +269,10 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
     state.hop = 1;
   }
 
-  function update(dt, speed) {
+  const parentTurn = new THREE.Quaternion();
+  const bonePlace = new THREE.Vector3();
+
+  function update(dt, speed, camera = null) {
     const target = speed > 0.2 ? 1 : 0;
     state.moving += (target - state.moving) * Math.min(1, dt * 8);
     state.phase += dt * (5 + speed * 2.2) * (0.3 + state.moving);
@@ -257,7 +301,26 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
       pivot.scale.set(2 - squash, squash, 2 - squash);
     }
     if (!actions.cheer) pivot.position.y += Math.sin((1 - state.hop) * Math.PI) * height * 0.25 * (state.hop > 0 ? 1 : 0);
+    if (kitHead && kitHead.wearing) {
+      // The photo head rides on the neck and always turns to face the camera.
+      root.updateMatrixWorld(true);
+      if (kitHead.bone) {
+        kitHead.bone.getWorldPosition(bonePlace);
+        pivot.worldToLocal(bonePlace);
+        kitHead.rig.position.set(
+          kitHead.center.x + (bonePlace.x - kitHead.rest.x),
+          kitHead.center.y + (bonePlace.y - kitHead.rest.y),
+          kitHead.center.z + (bonePlace.z - kitHead.rest.z),
+        );
+      } else {
+        kitHead.rig.position.copy(kitHead.center);
+      }
+      if (camera) {
+        pivot.getWorldQuaternion(parentTurn).invert();
+        kitHead.rig.quaternion.copy(parentTurn).multiply(camera.quaternion);
+      }
+    }
   }
 
-  return { id, root, height, setFace, update, cheer, isModel, isKit };
+  return { id, root, height, setFace, setShade, update, cheer, isModel, isKit };
 }

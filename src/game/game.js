@@ -67,6 +67,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   scene.add(hemi, sun, sun.target, lantern);
   const sunOffset = new THREE.Vector3(26, 44, 30);
   const DAY = { sky: new THREE.Color('#eaf6ff'), ground: new THREE.Color('#9fcf7a'), sun: new THREE.Color('#fff3da'), fog: new THREE.Color('#d9f0fb') };
+  const HEAD_NIGHT = new THREE.Color('#c9c4f2');
   const NIGHT = { sky: new THREE.Color('#8f9cff'), ground: new THREE.Color('#4a3f86'), sun: new THREE.Color('#aebfff'), fog: new THREE.Color('#3a2f6e') };
 
   function resize() {
@@ -247,6 +248,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     lantern.intensity = k * 7;
     lantern.visible = k > 0.003;
     keyGlow.setStrength(lerp(0.45, 1.0, k));
+    // Photo heads are stickers, not lit shapes; dim and cool them a touch after dark.
+    tint.set('#ffffff').lerp(HEAD_NIGHT, k);
+    for (const person of people) person.setShade(tint);
     world.setNight(k);
   }
   applyNight(sky.level);
@@ -278,7 +282,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   panel.innerHTML = `
     <div class="sheet">
       <h2>For grown-ups: family faces</h2>
-      <p>Pick a photo for each person, then line the face up in the oval. Photos stay on this iPad and are never sent anywhere.</p>
+      <p>Pick a photo for each person, then fit the whole head inside the outline. A clear, front-on photo works best. Photos stay on this iPad and are never sent anywhere.</p>
       <div class="rows"></div>
       <div class="foot">
         <button class="wide reset">Hide the Star Keys again</button>
@@ -312,7 +316,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       }
       try {
         await faceStore.set(person.id, face);
-        toast(`${person.name} has a new face!`);
+        toast(`${person.name} is in the game!`);
       } catch (error) {
         toast(`Showing it now, but it could not be saved. (${reason(error)})`, 7);
       }
@@ -443,7 +447,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       }
     }
     hero.root.rotation.y = hero.heading;
-    hero.update(dt, strength > 0.08 ? speed : 0);
+    hero.update(dt, strength > 0.08 ? speed : 0, camera);
 
     // The others follow in a line along her trail.
     for (let i = 1; i < people.length; i += 1) {
@@ -463,7 +467,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         follower.heading = turnToward(follower.heading, Math.atan2(dx, dz), dt * 10);
       }
       follower.root.rotation.y = follower.heading;
-      follower.update(dt, followerSpeed);
+      follower.update(dt, followerSpeed, camera);
     }
 
     // Star Keys

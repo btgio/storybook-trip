@@ -5,6 +5,8 @@
   Kay Lousberg (www.kaylousberg.com). Licence: Creative Commons Zero (CC0). Credit is given with thanks;
   it is not required by the licence.
 - **three.js**: MIT licence.
+- **Head cut-outs (`public/vendor/selfie/`)**: MediaPipe Selfie Segmentation by Google, Apache 2.0 licence.
+  It runs on the iPad itself and sends nothing anywhere.
 - **Music and sounds**: an original music-box waltz and effects, made in code for this game. No audio files.
 - **Castle, carousel, outfits, lights**: original arrangements and shapes made for this game.
 

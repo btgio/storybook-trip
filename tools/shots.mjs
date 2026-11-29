@@ -13,7 +13,7 @@ const args = process.argv.slice(2);
 const facePath = (args.find((a) => a.startsWith('--face=')) || '').slice(7);
 const only = args.filter((a) => !a.startsWith('--'));
 const want = (name) => !only.length || only.includes(name);
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.gltf': 'model/gltf+json', '.glb': 'model/gltf-binary', '.bin': 'application/octet-stream' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.gltf': 'model/gltf+json', '.glb': 'model/gltf-binary', '.bin': 'application/octet-stream', '.wasm': 'application/wasm' };
 const server = createServer(async (req, res) => {
   let rel = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
   if (rel.endsWith('/')) rel += 'index.html';
@@ -35,6 +35,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 const page = await browser.newPage({ viewport: { width: 1194, height: 834 } });
 const problems = [];
 page.on('console', (m) => { if (m.type() === 'error' && !/404|MIME/.test(m.text())) problems.push(m.text()); });
+page.on('response', (r) => { if (r.status() === 404 && /vendor/.test(r.url())) console.log('vendor 404:', r.url()); });
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 await page.goto(`http://127.0.0.1:${server.address().port}/next/`);
 await page.waitForFunction(() => window.__game, null, { timeout: 180000 });
@@ -66,14 +67,27 @@ if (facePath) {
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('.row:nth-child(3) .choose')]);
   await chooser.setFiles(facePath);
   await page.waitForSelector('.adjust .use', { timeout: 20000 });
+  await page.waitForFunction(() => !/Finding/.test(document.querySelector('.adjust .note').textContent), null, { timeout: 60000 });
+  console.log('cutout note:', await page.evaluate(() => document.querySelector('.adjust .note').textContent));
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'clips/shot-adjust.jpg', type: 'jpeg', quality: 88 });
   await page.click('.adjust .use');
   await page.waitForTimeout(1500);
   console.log('toast after photo:', await page.evaluate(() => document.querySelector('.toast').textContent));
+  // Everyone else gets the same photo, to check sizes, the tiara and the bow.
+  for (const n of [1, 2, 4]) {
+    const [again] = await Promise.all([page.waitForEvent('filechooser'), page.click(`.row:nth-child(${n}) .choose`)]);
+    await again.setFiles(facePath);
+    await page.waitForFunction(() => document.querySelector('.adjust .note') && !/Finding/.test(document.querySelector('.adjust .note').textContent), null, { timeout: 60000 });
+    await page.click('.adjust .use');
+    await page.waitForFunction(() => !document.querySelector('.adjust'), null, { timeout: 20000 });
+    await page.waitForTimeout(400);
+  }
   await page.click('.panel .close');
   await shot([2.6, 1.5, 39.2], [0, 0.95, 44.6]);
   await snap('family-photo');
+  await shot(null, null);
+  await snap('behind-photo', 1500);
   await shot([-1.25, 1.7, 42.9], [-1.05, 1.55, 45]);
   await snap('papa-close');
   await shot([-3.0, 1.75, 43.6], [-1.05, 1.55, 45]);

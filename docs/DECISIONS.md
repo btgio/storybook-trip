@@ -57,6 +57,13 @@ choice and responsibility. The repo is public.
 IndexedDB, with localStorage as a spare. (Storing image blobs failed on the test iPad.)
 Photos are opened three different ways before giving up, and shrunk before use.
 
+**D-015 Photo heads.** A family member with a photo wears a cut-out of their whole head,
+hair included, in place of the cartoon head. It always turns to face the camera, so the
+family's faces are seen even when they walk away. The background is removed on the iPad by
+a small model shipped with the game (`public/vendor/selfie/`); if that cannot run, a plain
+head-shaped outline is used. The saved value is JSON text: the square photo and its shape.
+The content security policy allows scripts and WebAssembly from the game's own address only.
+
 ## Proposed
 
 (none)

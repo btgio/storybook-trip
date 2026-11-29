@@ -67,7 +67,9 @@ const css = await readFile('src/styles.css', 'utf8');
 const scriptHash = createHash('sha256').update(js).digest('base64');
 const csp = [
   "default-src 'none'",
-  `script-src 'sha256-${scriptHash}'`,
+  // 'self' and wasm are for the on-device cutout model in vendor/selfie/, which
+  // ships with the game. No script from any other address can run.
+  `script-src 'sha256-${scriptHash}' 'self' 'wasm-unsafe-eval'`,
   "style-src 'unsafe-inline'",
   "img-src 'self' blob: data:",
   "media-src 'self' blob:",
@@ -100,7 +102,13 @@ const modelFiles = (await readdir(path.join(outDir, 'models'), { recursive: true
   .filter((entry) => entry.isFile() && !entry.name.endsWith('.md'))
   .map((entry) => './' + path.relative(outDir, path.join(entry.parentPath ?? entry.path, entry.name)).split(path.sep).join('/'));
 
-const precache = ['./', './manifest.webmanifest', ...ICON_SIZES.map((s) => `./icons/icon-${s}.png`), ...modelFiles];
+// Vendor: the on-device cutout model.
+await cp('public/vendor', path.join(outDir, 'vendor'), { recursive: true });
+const vendorFiles = (await readdir(path.join(outDir, 'vendor'), { recursive: true, withFileTypes: true }))
+  .filter((entry) => entry.isFile() && !entry.name.endsWith('.md'))
+  .map((entry) => './' + path.relative(outDir, path.join(entry.parentPath ?? entry.path, entry.name)).split(path.sep).join('/'));
+
+const precache = ['./', './manifest.webmanifest', ...ICON_SIZES.map((s) => `./icons/icon-${s}.png`), ...modelFiles, ...vendorFiles];
 const sw = (await readFile('public/sw.js', 'utf8'))
   .replaceAll('__BUILD_ID__', buildId)
   .replaceAll('__CHANNEL__', channel)
