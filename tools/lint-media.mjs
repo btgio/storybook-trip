@@ -4,7 +4,7 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
-const SKIP = new Set(['node_modules', 'dist', '.git']);
+const SKIP = new Set(['node_modules', 'dist', '.git', 'clips']); // clips/ is local render output, never committed
 const MEDIA = /\.(jpe?g|png|heic|heif|gif|webp|avif|bmp|tiff?|mp4|mov|m4v|avi|mkv|webm)$/i;
 const BACKUP = /^family-backup.*\.json$/i;
 
