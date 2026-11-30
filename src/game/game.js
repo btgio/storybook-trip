@@ -12,6 +12,7 @@ import { createDino } from './dino.js';
 import { adjustFace, faceStore, pickPhoto } from './faces.js';
 import { glowUniforms, makeGlow, makeSparkles } from './glow.js';
 import { createInput } from './input.js';
+import { createLooks } from './looks.js';
 import { LOOKS, makePerson } from './people.js';
 import { buildPlayground } from './playground.js';
 import { createCarousel } from './rides/carousel.js';
@@ -60,12 +61,14 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog('#d9f0fb', 70, 300);
+  scene.fog = new THREE.Fog('#e3f0f4', 80, 330);
   const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 1200);
+  const looks = createLooks(renderer, scene, camera);
 
   // ---- light: one set for day, blended toward moonlight at night ----
-  const hemi = new THREE.HemisphereLight('#eaf6ff', '#9fcf7a', 1.9);
-  const sun = new THREE.DirectionalLight('#fff3da', 3.0);
+  // Sky light from above, warm light bounced up from the ground, and a warm sun.
+  const hemi = new THREE.HemisphereLight('#d8eaff', '#d9c39a', 1.55);
+  const sun = new THREE.DirectionalLight('#ffedc6', 3.5);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 200 });
@@ -73,16 +76,18 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   sun.shadow.normalBias = 0.05;
   const lantern = new THREE.PointLight('#ffd9a0', 0, 16, 1.2); // a warm glow that walks with the family at night
   scene.add(hemi, sun, sun.target, lantern);
-  const sunOffset = new THREE.Vector3(26, 44, 30);
-  const DAY = { sky: new THREE.Color('#eaf6ff'), ground: new THREE.Color('#9fcf7a'), sun: new THREE.Color('#fff3da'), fog: new THREE.Color('#d9f0fb') };
+  const sunOffset = new THREE.Vector3(36, 46, 18); // from the right and a little behind, so shadows fall across the view
+  const DAY = { sky: new THREE.Color('#d8eaff'), ground: new THREE.Color('#d9c39a'), sun: new THREE.Color('#ffedc6'), fog: new THREE.Color('#e3f0f4') };
   const HEAD_NIGHT = new THREE.Color('#c9c4f2');
   const NIGHT = { sky: new THREE.Color('#8f9cff'), ground: new THREE.Color('#4a3f86'), sun: new THREE.Color('#aebfff'), fog: new THREE.Color('#3a2f6e') };
 
   function resize() {
     const width = window.innerWidth;
     const height = window.innerHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const ratio = Math.min(window.devicePixelRatio || 1, looks.fancy ? 1.5 : 2);
+    renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
+    looks.setSize(width, height, ratio);
     camera.aspect = width / height;
     // A tall, narrow screen needs a wider view to keep the family in frame.
     camera.fov = camera.aspect < 1 ? 68 : 50;
@@ -313,9 +318,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   function applyNight(k) {
     hemi.color.copy(tint.copy(DAY.sky).lerp(NIGHT.sky, k));
     hemi.groundColor.copy(tint.copy(DAY.ground).lerp(NIGHT.ground, k));
-    hemi.intensity = lerp(1.9, 1.15, k);
+    hemi.intensity = lerp(1.55, 1.15, k);
     sun.color.copy(tint.copy(DAY.sun).lerp(NIGHT.sun, k));
-    sun.intensity = lerp(3.0, 0.75, k);
+    sun.intensity = lerp(3.5, 0.75, k);
     scene.fog.color.copy(tint.copy(DAY.fog).lerp(NIGHT.fog, k));
     lantern.intensity = k * 7;
     lantern.visible = k > 0.003;
@@ -324,6 +329,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     tint.set('#ffffff').lerp(HEAD_NIGHT, k);
     for (const person of everyone) person.setShade(tint);
     world.setNight(k);
+    looks.setNight(k);
   }
   applyNight(sky.level);
   skyEl.addEventListener('click', () => {
@@ -978,7 +984,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     last = now;
     if (running) {
       update(dt);
-      renderer.render(scene, camera);
+      looks.render();
     }
     requestAnimationFrame(frame);
   }

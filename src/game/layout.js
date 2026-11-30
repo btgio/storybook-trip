@@ -86,6 +86,9 @@ export const CRATES = [
   [30, -100], [32.2, -101.6],
 ];
 
+// The lake between Liberty Square and Frontierland (the real park has its river here).
+export const LAKE = { x: -62, z: -74, r: 15 };
+
 // Ground kept clear for rides that stand beside a path rather than in a clearing: [x, z, radius].
 export const RIDE_PADS = [
   [50.5, -80, 10.5], // Spinning Teacups
@@ -98,6 +101,7 @@ export function onWalkway(x, z, margin = 0) {
   if (Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + margin) return true;
   for (const land of Object.values(LANDS)) if (Math.hypot(x - land.x, z - land.z) < land.r + margin) return true;
   for (const [px, pz, r] of RIDE_PADS) if (Math.hypot(x - px, z - pz) < r + margin) return true;
+  if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 2.5 + margin) return true;
   for (const list of [DRUMS, MUSHROOMS, CRATES]) for (const [px, pz] of list) if (Math.hypot(x - px, z - pz) < 2.6 + margin) return true;
   return onPath(x, z, margin);
 }

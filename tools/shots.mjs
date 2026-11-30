@@ -140,6 +140,31 @@ if (want('lands')) {
   await snap('land-adventure-night', 1500);
   await night(0);
 }
+if (want('looks')) {
+  const tag = process.env.LOOK_TAG || 'look';
+  const views = {
+    street: [[0, 3.4, 58], [0, 4.5, 20]],
+    hub: [[3, 4.2, -6], [-2, 7, -40]],
+    adventure: [[-28, 5, -14], [-50, 2.5, -5]],
+    frontier: [[-58, 4, -34], [-78, 3, -45]],
+    fantasy: [[-20, 6, -80], [2, 3, -100]],
+    tomorrow: [[24, 5, -22], [56, 5, -26]],
+  };
+  views.lake = [[-47.5, 6, -64], [-64, 0, -76]];
+  for (const [name, [from, to]] of Object.entries(views)) {
+    // Shadows are only drawn near the hero, so stand her just out of frame.
+    await page.evaluate(([f]) => { window.__game.debug.hero.root.position.set(f[0], 0, f[2] + 2); }, [from]);
+    await shot(from, to);
+    await snap(`${tag}-${name}`, 1800);
+  }
+  await night(1);
+  await shot(...views.hub);
+  await snap(`${tag}-hub-night`, 2500);
+  await shot(...views.fantasy);
+  await snap(`${tag}-fantasy-night`, 1500);
+  await night(0);
+  await shot(null, null);
+}
 if (want('jump')) {
   await shot(null, null);
   await page.evaluate(() => { const g = window.__game.debug; g.hero.root.position.set(-12.6, 0, -25); g.view.yaw = -Math.PI / 2; g.speed = 3; });

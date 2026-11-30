@@ -14,7 +14,7 @@ import { createBatch, mergeInside } from './bake.js';
 import { fromHsl, toHsl } from './dress.js';
 import { glowUniforms, makeGlow } from './glow.js';
 import { dressLands } from './lands.js';
-import { ARCHES, BOUNDS, CASTLE, CENTER, COMING_SOON, LANDS, PATHS, PLAZA, STREET, alongPath, onPath, onWalkway } from './layout.js';
+import { ARCHES, BOUNDS, CASTLE, CENTER, COMING_SOON, LAKE, LANDS, PATHS, PLAZA, STREET, alongPath, onPath, onWalkway } from './layout.js';
 import { nameArch, soonSign } from './shapes.js';
 import { castShadows, fitToHeight, loadSlot } from './slots.js';
 import { clamp, lerp, seeded, smooth } from './util.js';
@@ -73,11 +73,16 @@ function groundTexture() {
   };
   pave(1, '#d3b783');
   pave(0, '#ecd6a6');
+  // A sandy shore round the lake.
+  g.fillStyle = '#ecd6a6';
+  g.beginPath();
+  g.arc(px(LAKE.x), pz(LAKE.z), (LAKE.r + 2.2) * m, 0, Math.PI * 2);
+  g.fill();
   // Pebbles scattered on the paving.
   for (let i = 0; i < 9000; i += 1) {
     const x = random.range(BOUNDS.xMin, BOUNDS.xMax);
     const z = random.range(BOUNDS.zMin, 70);
-    if (!onWalkway(x, z, -0.3)) continue;
+    if (!onWalkway(x, z, -0.3) || Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 2.5) continue;
     g.globalAlpha = 0.3;
     g.fillStyle = random() < 0.5 ? '#d3b783' : '#fff3d6';
     g.beginPath();
@@ -101,14 +106,14 @@ function makeSky() {
   const geometry = new THREE.SphereGeometry(600, 32, 20);
   const pos = geometry.attributes.position;
   const colors = new Float32Array(pos.count * 3);
-  const top = new THREE.Color('#3f9be6');
-  const mid = new THREE.Color('#8fd0f5');
-  const low = new THREE.Color('#e6f6ff');
+  const top = new THREE.Color('#2f7fe0');
+  const mid = new THREE.Color('#7cc4f5');
+  const low = new THREE.Color('#f4f1e4'); // a warm haze at the horizon
   const c = new THREE.Color();
   for (let i = 0; i < pos.count; i += 1) {
     const h = pos.getY(i) / 600;
-    if (h > 0.22) c.copy(mid).lerp(top, smooth(0.22, 0.85, h));
-    else c.copy(low).lerp(mid, smooth(-0.02, 0.22, h));
+    if (h > 0.2) c.copy(mid).lerp(top, smooth(0.2, 0.8, h));
+    else c.copy(low).lerp(mid, smooth(-0.02, 0.2, h));
     colors.set([c.r, c.g, c.b], i * 3);
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -682,6 +687,159 @@ export async function buildWorld(scene, loader, base = './models') {
   }
   scene.add(stems, heads);
 
+  // ---- the lake: rippling water with glints of light, and reeds round the edge ----
+  const ripple = document.createElement('canvas');
+  ripple.width = 256;
+  ripple.height = 256;
+  {
+    const g = ripple.getContext('2d');
+    g.fillStyle = '#3fa9d6';
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 90; i += 1) {
+      const x = random() * 256;
+      const y = random() * 256;
+      const w = 14 + random() * 34;
+      g.strokeStyle = random() < 0.5 ? 'rgba(255,255,255,0.5)' : 'rgba(30,110,170,0.45)';
+      g.lineWidth = 2 + random() * 2;
+      g.beginPath();
+      // Drawn three times across so the picture tiles without a seam.
+      for (const shift of [-256, 0, 256]) {
+        g.moveTo(x + shift, y);
+        g.quadraticCurveTo(x + shift + w / 2, y - 5, x + shift + w, y);
+      }
+      g.stroke();
+    }
+  }
+  const rippleMap = new THREE.CanvasTexture(ripple);
+  rippleMap.colorSpace = THREE.SRGBColorSpace;
+  rippleMap.wrapS = THREE.RepeatWrapping;
+  rippleMap.wrapT = THREE.RepeatWrapping;
+  rippleMap.repeat.set(5, 5);
+  const waterMat = new THREE.MeshPhongMaterial({ map: rippleMap, shininess: 120, specular: '#ffffff', transparent: true, opacity: 0.93 });
+  const water = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r, 56), waterMat);
+  water.rotation.x = -Math.PI / 2;
+  water.position.set(LAKE.x, 0.06, LAKE.z);
+  water.receiveShadow = true;
+  scene.add(water);
+  solid(LAKE.x, LAKE.z, LAKE.r - 0.4);
+  const glints = makeGlow(46, { twinkle: 1, speed: 3.2, star: 1, strength: 0.9 });
+  for (let i = 0; i < 46; i += 1) {
+    const a = random() * 6.28;
+    const r = Math.sqrt(random()) * (LAKE.r - 1);
+    glints.position.setXYZ(i, LAKE.x + Math.cos(a) * r, 0.12, LAKE.z + Math.sin(a) * r);
+    glints.color.setXYZ(i, 1, 1, 1);
+    glints.size.setX(i, random.range(0.5, 1.1));
+    glints.phase.setX(i, random());
+  }
+  scene.add(glints.points);
+  const reedMat = new THREE.MeshLambertMaterial({ color: '#4c9a45' });
+  const reedGeo = new THREE.ConeGeometry(0.09, 1.5, 5);
+  reedGeo.translate(0, 0.75, 0);
+  const reeds = new THREE.InstancedMesh(reedGeo, reedMat, 120);
+  for (let i = 0; i < 120; i += 1) {
+    const a = random() * 6.28;
+    const r = LAKE.r + random.range(-0.9, 0.5);
+    dummy.position.set(LAKE.x + Math.cos(a) * r, 0, LAKE.z + Math.sin(a) * r);
+    dummy.rotation.set(random.range(-0.12, 0.12), random() * 6.28, random.range(-0.12, 0.12));
+    dummy.scale.setScalar(random.range(0.6, 1.3));
+    dummy.updateMatrix();
+    reeds.setMatrixAt(i, dummy.matrix);
+  }
+  dummy.rotation.set(0, 0, 0);
+  reeds.castShadow = true;
+  scene.add(reeds);
+  night.fades.push((k) => {
+    waterMat.color.setScalar(lerp(1, 0.45, k));
+    glints.setStrength(lerp(0.9, 0.5, k));
+  });
+  animated.water = rippleMap;
+
+  // ---- meadow detail: tufts of grass and wild flowers on every lawn ----
+  const tuftGeo = new THREE.BufferGeometry();
+  {
+    // Three thin blades fanned out from one root.
+    const v = [];
+    for (let i = 0; i < 3; i += 1) {
+      const a = (i / 3) * Math.PI;
+      const dx = Math.cos(a) * 0.09;
+      const dz = Math.sin(a) * 0.09;
+      const lean = (i - 1) * 0.12;
+      v.push(-dx, 0, -dz, dx, 0, dz, lean, 0.42, lean * 0.6);
+    }
+    tuftGeo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+    tuftGeo.computeVertexNormals();
+  }
+  const TUFTS = 5200;
+  const tufts = new THREE.InstancedMesh(tuftGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide }), TUFTS);
+  const greens = ['#6fb548', '#7fc455', '#5fa640', '#93d063'];
+  const wild = new THREE.InstancedMesh(head, new THREE.MeshLambertMaterial({ color: '#ffffff' }), 700);
+  let wildCount = 0;
+  for (let placed = 0, tries = 0; placed < TUFTS && tries < 60000; tries += 1) {
+    const x = random.range(BOUNDS.xMin - 14, BOUNDS.xMax + 14);
+    const z = random.range(BOUNDS.zMin - 12, BOUNDS.zMax + 12);
+    if (onWalkway(x, z, 0.2)) continue;
+    dummy.position.set(x, 0, z);
+    dummy.rotation.set(0, random() * 6.28, 0);
+    const s = random.range(0.7, 1.5);
+    dummy.scale.set(s, s * random.range(0.8, 1.4), s);
+    dummy.updateMatrix();
+    tufts.setMatrixAt(placed, dummy.matrix);
+    tufts.setColorAt(placed, color.set(random.pick(greens)));
+    if (wildCount < 700 && random() < 0.16) {
+      dummy.position.set(x + 0.2, -0.2, z + 0.1);
+      dummy.scale.setScalar(random.range(0.8, 1.3));
+      dummy.updateMatrix();
+      wild.setMatrixAt(wildCount, dummy.matrix);
+      wild.setColorAt(wildCount, color.set(random.pick(petals)));
+      wildCount += 1;
+    }
+    placed += 1;
+  }
+  dummy.rotation.set(0, 0, 0);
+  wild.count = wildCount;
+  tufts.frustumCulled = false;
+  wild.frustumCulled = false;
+  scene.add(tufts, wild);
+  night.fades.push((k) => tufts.material.color.setScalar(lerp(1, 0.42, k)));
+
+  // ---- soft dark patches under buildings and trees, so they sit on the ground ----
+  const shade = document.createElement('canvas');
+  shade.width = 64;
+  shade.height = 64;
+  {
+    const g = shade.getContext('2d');
+    const fade = g.createRadialGradient(32, 32, 6, 32, 32, 32);
+    fade.addColorStop(0, 'rgba(30, 40, 20, 0.55)');
+    fade.addColorStop(0.6, 'rgba(30, 40, 20, 0.28)');
+    fade.addColorStop(1, 'rgba(30, 40, 20, 0)');
+    g.fillStyle = fade;
+    g.fillRect(0, 0, 64, 64);
+  }
+  const grounded = colliders.filter((c) => c.top === undefined && c.r >= 0.45);
+  const shadeGeo = new THREE.PlaneGeometry(1, 1);
+  shadeGeo.rotateX(-Math.PI / 2);
+  const shades = new THREE.InstancedMesh(shadeGeo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shade), transparent: true, depthWrite: false, opacity: 0.8 }), grounded.length);
+  grounded.forEach((c, i) => {
+    dummy.position.set(c.x, 0.025 + (i % 7) * 0.0006, c.z);
+    dummy.scale.setScalar(Math.max(2.4, c.r * 2.7));
+    dummy.updateMatrix();
+    shades.setMatrixAt(i, dummy.matrix);
+  });
+  shades.frustumCulled = false;
+  shades.renderOrder = 1;
+  scene.add(shades);
+
+  // ---- the sun's glow in the sky ----
+  const sunGlow = makeGlow(2, { strength: 0.9 });
+  sunGlow.position.setXYZ(0, 300, 400, 330);
+  sunGlow.position.setXYZ(1, 300, 400, 330);
+  sunGlow.color.setXYZ(0, 1, 0.9, 0.6);
+  sunGlow.color.setXYZ(1, 1, 0.97, 0.85);
+  sunGlow.size.setX(0, 420);
+  sunGlow.size.setX(1, 90);
+  scene.add(sunGlow.points);
+  night.fades.push((k) => sunGlow.setStrength((1 - k) * 0.9));
+
   // ---- bunting flags (one object, each flag fluttering) and every cord ----
   const flags = new THREE.InstancedMesh(flagGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide }), flagSpots.length);
   flagSpots.forEach((spot, i) => flags.setColorAt(i, color.set(spot.tone)));
@@ -806,6 +964,7 @@ export async function buildWorld(scene, loader, base = './models') {
 
   function update(time, dt) {
     glowUniforms.time.value = time;
+    if (animated.water) animated.water.offset.set(time * 0.012, time * 0.02);
     animated.balloons.forEach((bunch, i) => {
       bunch.rotation.z = Math.sin(time * 1.6 + i) * 0.06;
       bunch.rotation.x = Math.cos(time * 1.3 + i * 2) * 0.05;
