@@ -3,12 +3,13 @@
 // simple shapes made here.
 
 import * as THREE from 'three';
+import { mergeInside } from './bake.js';
 import { LANDS } from './layout.js';
 
 // tools = { scene, put, solid, random, gold, shared, bulbs, bulbTones,
 //           lampSpots, animated, lightString, balloonBunch }
 export async function dressLands(tools) {
-  const { scene, put, solid, random, gold, shared, bulbs, bulbTones, lampSpots, animated, lightString, balloonBunch } = tools;
+  const { scene, put, solid, random, gold, shared, bulbs, bulbTones, lampSpots, animated, lightString, balloonBunch, batch } = tools;
 
   // Put a piece at an angle and distance from a land's middle, facing the middle.
   const around = async (land, name, angle, distance, scale, radius, { folder = 'hex', face = true, options } = {}) => {
@@ -33,6 +34,7 @@ export async function dressLands(tools) {
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: tone }));
     lamp.position.set(x, height + 0.15, z);
     scene.add(post, lamp);
+    batch.add(post, lamp);
     solid(x, z, 0.3);
     lampSpots.push({ x, y: height + 0.15, z, size: 4.5 });
   };
@@ -68,6 +70,7 @@ export async function dressLands(tools) {
       tree.position.set(x, 0, z);
       tree.rotation.y = random() * 6.28;
       scene.add(tree);
+      batch.add(tree);
       solid(x, z, 0.4);
     };
     for (let i = 0; i < 14; i += 1) {
@@ -99,7 +102,7 @@ export async function dressLands(tools) {
       await around(land, 'mountain_B', a, d, s, s * 0.6, { face: false, options: { skin: redRock, cast: false } });
     }
     try {
-      const mill = await around(land, 'building_windmill_blue', 4.6, land.r + 3, 8.5, 4.5);
+      const mill = await around(land, 'building_windmill_blue', 4.6, land.r + 3, 8.5, 4.5, { options: { live: true } });
       const fan = mill.getObjectByName('building_windmill_top_fan_blue');
       if (fan) animated.spinners.push({ object: fan, axis: 'z', speed: 0.7 });
     } catch {
@@ -162,6 +165,7 @@ export async function dressLands(tools) {
       const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), gold);
       cap.position.set(x, 4.65, z);
       scene.add(pole, cap);
+      batch.add(pole, cap);
       solid(x, z, 0.3);
       lightString(land.x + Math.cos(a) * 5.9, land.z + Math.sin(a) * 5.9, x, z, 4.7, 14, 0.5);
     }
@@ -199,8 +203,10 @@ export async function dressLands(tools) {
     const nose = new THREE.Mesh(new THREE.ConeGeometry(0.9, 3.2, 20), new THREE.MeshPhongMaterial({ color: '#ff6b5e', shininess: 70 }));
     nose.position.y = 15.8;
     tower.add(base, shaft, nose);
+    const bands = [];
     for (let i = 0; i < 3; i += 1) {
       const band = new THREE.Mesh(new THREE.TorusGeometry(1.5 + i * 0.25, 0.12, 8, 28), i % 2 ? violet : cyan);
+      bands.push(band);
       band.rotation.x = Math.PI / 2;
       band.position.y = 4 + i * 3.6;
       tower.add(band);
@@ -235,6 +241,8 @@ export async function dressLands(tools) {
       if (o.isMesh) o.castShadow = true;
     });
     scene.add(tower);
+    mergeInside(arms);
+    batch.add(base, shaft, nose, ...bands);
     solid(tower.position.x, tower.position.z, 4);
     animated.spinners.push({ object: arms, axis: 'y', speed: 0.5 });
     lampSpots.push({ x: tower.position.x, y: 9, z: tower.position.z, size: 16, tone: [0.45, 0.8, 1] });
@@ -252,6 +260,7 @@ export async function dressLands(tools) {
       const spike = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, r * 0.7, 6), steel);
       spike.position.set(x, r + r * 0.3, z);
       scene.add(dome, band, spike);
+      batch.add(dome, band, spike);
       solid(x, z, r + 0.2);
       lampSpots.push({ x, y: r * 0.6, z, size: r * 2.2, tone: [0.4, 0.75, 1] });
     }
@@ -261,10 +270,12 @@ export async function dressLands(tools) {
       gate.position.set(x, 0, land.z);
       gate.rotation.y = Math.PI / 2;
       scene.add(gate);
+      batch.add(gate);
       for (const side of [-1, 1]) {
         const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 0.5, 10), steel);
         foot.position.set(x, 0.25, land.z + side * 3.6);
         scene.add(foot);
+        batch.add(foot);
         solid(x, land.z + side * 3.6, 0.45);
       }
       for (let k = 1; k < 12; k += 1) {

@@ -70,6 +70,17 @@ The content security policy allows scripts and WebAssembly from the game's own a
 camera blend, putting the family back, and the stamp. Ride counts are kept in
 `localStorage` under `omft.rides`.
 
+**D-017 The parks follow the real arrangement.** Magic Kingdom first, then Epcot and Animal
+Kingdom, each scaled down so rides are a few seconds apart. Real names appear only as plain
+text signs. Buildings, vehicles and characters are this game's own designs. `layout.js`
+holds the lands, paths and the rides still to build.
+
+**D-018 Every ride has something to do and cannot be failed.** The ride contract gained
+`hint`, `score()` and `summary()`, and rides receive the stick and the wand press.
+
+**D-019 Still objects are merged.** Everything that never moves is baked into a few meshes
+per patch of ground (`bake.js`) to keep the park fast on an iPad.
+
 ## Proposed
 
 (none)

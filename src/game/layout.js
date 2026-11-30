@@ -54,11 +54,17 @@ export function onPath(x, z, margin = 0) {
   return false;
 }
 
+// Ground kept clear for rides that stand beside a path rather than in a clearing: [x, z, radius].
+export const RIDE_PADS = [
+  [50.5, -80, 10.5], // Spinning Teacups
+];
+
 // Is this point on a path, the hub or a land's clearing? Used to keep trees,
 // rocks and poles off the walkways.
 export function onWalkway(x, z, margin = 0) {
   if (Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + margin) return true;
   for (const land of Object.values(LANDS)) if (Math.hypot(x - land.x, z - land.z) < land.r + margin) return true;
+  for (const [px, pz, r] of RIDE_PADS) if (Math.hypot(x - px, z - pz) < r + margin) return true;
   return onPath(x, z, margin);
 }
 
@@ -95,7 +101,6 @@ export const ARCHES = [
 // park. Each gets an "Opening soon" signpost, and is removed from this list
 // when it opens.
 export const COMING_SOON = [
-  ['Spinning Teacups', 40, -74],
   ['Storybook Kiddie Coaster', 54, -108],
   ['Honey Pot Ride', -14, -111],
   ['Mine Train', 9, -114],

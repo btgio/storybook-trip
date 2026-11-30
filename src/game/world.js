@@ -10,6 +10,7 @@
 // The park has a day look and a night look; setNight(0..1) blends them.
 
 import * as THREE from 'three';
+import { createBatch, mergeInside } from './bake.js';
 import { fromHsl, toHsl } from './dress.js';
 import { glowUniforms, makeGlow } from './glow.js';
 import { dressLands } from './lands.js';
@@ -256,6 +257,8 @@ export async function buildWorld(scene, loader, base = './models') {
   // share one material. That keeps the iPad's memory use low.
   const cache = new Map();
   const shared = new Map();
+  // Things that never move are collected here and merged at the end (see bake.js).
+  const batch = createBatch();
   const piece = async (folder, name, { cast = true, skin = null } = {}) => {
     const url = `${base}/kit/${folder}/${name}.gltf`;
     if (!cache.has(url)) cache.set(url, loader.loadAsync(url));
@@ -276,6 +279,8 @@ export async function buildWorld(scene, loader, base = './models') {
     object.scale.setScalar(scale);
     object.rotation.y = turn;
     scene.add(object);
+    // `live` pieces move later (clouds, windmill sails), so they stay separate.
+    if (!(options && options.live)) batch.add(object);
     return object;
   };
   const solid = (x, z, r) => colliders.push({ x, z, r });
@@ -335,6 +340,7 @@ export async function buildWorld(scene, loader, base = './models') {
         pennant.position.set(x, top + 2.6 * s, CASTLE.z + z);
         pennant.userData.phase = towerIndex * 1.7;
         scene.add(pole, ball, pennant);
+        batch.add(pole, ball);
         animated.pennants.push(pennant);
         towerIndex += 1;
         // Twinkles up the sides of the tower, for night.
@@ -416,6 +422,7 @@ export async function buildWorld(scene, loader, base = './models') {
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), gold);
     ball.position.y = 7.95;
     carousel.add(deck, skirt, column, roof, rim, ball);
+    const stillParts = [deck, skirt, column, roof, rim, ball];
     const ring = new THREE.Group();
     const pony = ['#ffffff', '#ffd1e0', '#bfe9ff', '#fff0b3', '#e2ccff', '#c9f2d6'].map((tone) => new THREE.MeshLambertMaterial({ color: tone }));
     const mane = new THREE.MeshLambertMaterial({ color: '#f29ca6' });
@@ -457,6 +464,9 @@ export async function buildWorld(scene, loader, base = './models') {
     carousel.add(ring);
     carousel.userData.ring = ring;
     castShadows(carousel);
+    scene.add(carousel);
+    batch.add(...stillParts);
+    for (const seat of ring.children) mergeInside(seat.userData.horse);
     for (let i = 0; i < 30; i += 1) {
       const a = (i / 30) * Math.PI * 2;
       bulbs.push({ x: carousel.position.x + Math.cos(a) * 5.85, y: 4.72, z: carousel.position.z + Math.sin(a) * 5.85, tone: bulbTones[i % 2 ? 0 : 3] });
@@ -473,8 +483,12 @@ export async function buildWorld(scene, loader, base = './models') {
   flagShape.lineTo(0, -0.5);
   flagShape.closePath();
   const flagGeo = new THREE.ShapeGeometry(flagShape);
-  const flagMats = tones.map((tone) => new THREE.MeshLambertMaterial({ color: tone, emissive: tone, emissiveIntensity: 0.4, side: THREE.DoubleSide }));
   const cord = new THREE.LineBasicMaterial({ color: '#5b4b6b' });
+  const flagSpots = []; // { x, y, z, phase, tone }
+  const cordPoints = []; // pairs of points: every cord in the park is one object
+  const cordLine = (points) => {
+    for (let i = 0; i < points.length - 1; i += 1) cordPoints.push(points[i], points[i + 1]);
+  };
   const sag = (t) => 4 * t * (1 - t);
   const bunting = (z, width, y) => {
     const points = [];
@@ -482,14 +496,10 @@ export async function buildWorld(scene, loader, base = './models') {
       const t = i / 24;
       points.push(new THREE.Vector3(lerp(-width / 2, width / 2, t), y - sag(t) * 0.9, z));
     }
-    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), cord));
+    cordLine(points);
     for (let i = 0; i < 17; i += 1) {
       const t = (i + 0.5) / 17;
-      const flag = new THREE.Mesh(flagGeo, flagMats[i % flagMats.length]);
-      flag.position.set(lerp(-width / 2, width / 2, t), y - sag(t) * 0.9, z);
-      flag.userData.phase = i * 0.9 + z;
-      scene.add(flag);
-      animated.flags.push(flag);
+      flagSpots.push({ x: lerp(-width / 2, width / 2, t), y: y - sag(t) * 0.9, z, phase: i * 0.9 + z, tone: tones[i % tones.length] });
     }
   };
   // A string of fairy lights hung between two points.
@@ -499,7 +509,7 @@ export async function buildWorld(scene, loader, base = './models') {
       const t = i / 16;
       points.push(new THREE.Vector3(lerp(ax, bx, t), y - sag(t) * dip, lerp(az, bz, t)));
     }
-    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), cord));
+    cordLine(points);
     for (let i = 0; i < count; i += 1) {
       const t = (i + 0.5) / count;
       bulbs.push({ x: lerp(ax, bx, t), y: y - sag(t) * dip - 0.08, z: lerp(az, bz, t), tone: bulbTones[(bulbs.length + i) % bulbTones.length] });
@@ -538,6 +548,7 @@ export async function buildWorld(scene, loader, base = './models') {
     const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), gold);
     cap.position.set(px, 4.45, pz);
     scene.add(pole, cap);
+    batch.add(pole, cap);
     solid(px, pz, 0.3);
     lightString(PLAZA.x, PLAZA.z, px, pz, 4.4, 14, 0.5);
   }
@@ -566,13 +577,14 @@ export async function buildWorld(scene, loader, base = './models') {
 
   // ---- the lands around the hub, and their names over the paths ----
   const blocked = (x, z, margin = 0) => onWalkway(x, z, margin) || colliders.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + margin);
-  await dressLands({ scene, put, solid, random, gold, shared, bulbs, bulbTones, lampSpots, animated, lightString, balloonBunch, onWalkway, onPath, blocked });
+  await dressLands({ scene, put, solid, random, gold, shared, bulbs, bulbTones, lampSpots, animated, lightString, balloonBunch, onWalkway, onPath, blocked, batch });
   for (const [name, path, distance] of ARCHES) {
     const spot = alongPath(path, distance);
     const arch = nameArch(name, { width: spot.width + 1.6 });
     arch.position.set(spot.x, 0, spot.z);
     arch.rotation.y = spot.turn;
     scene.add(arch);
+    batch.add(arch);
     for (const side of [-1, 1]) solid(spot.x + Math.cos(spot.turn) * side * (spot.width / 2 + 0.8), spot.z - Math.sin(spot.turn) * side * (spot.width / 2 + 0.8), 0.35);
   }
 
@@ -580,6 +592,7 @@ export async function buildWorld(scene, loader, base = './models') {
     const sign = soonSign(name);
     sign.position.set(x, 0, z);
     scene.add(sign);
+    batch.add(sign);
     solid(x, z, 0.4);
   }
 
@@ -629,7 +642,7 @@ export async function buildWorld(scene, loader, base = './models') {
   for (let i = 0; i < 16; i += 1) {
     const a = (i / 16) * Math.PI * 2 + random.range(-0.2, 0.2);
     const r = random.range(90, 240);
-    const cloud = await put('hex', random() < 0.6 ? 'cloud_big' : 'cloud_small', CENTER.x + Math.cos(a) * r, CENTER.z + Math.sin(a) * r, random.range(7, 13), random() * 6.28, random.range(46, 78), { cast: false, skin: cloudMat });
+    const cloud = await put('hex', random() < 0.6 ? 'cloud_big' : 'cloud_small', CENTER.x + Math.cos(a) * r, CENTER.z + Math.sin(a) * r, random.range(7, 13), random() * 6.28, random.range(46, 78), { cast: false, skin: cloudMat, live: true });
     cloud.traverse((o) => {
       if (o.isMesh) o.receiveShadow = false;
     });
@@ -668,6 +681,17 @@ export async function buildWorld(scene, loader, base = './models') {
     placed += 1;
   }
   scene.add(stems, heads);
+
+  // ---- bunting flags (one object, each flag fluttering) and every cord ----
+  const flags = new THREE.InstancedMesh(flagGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide }), flagSpots.length);
+  flagSpots.forEach((spot, i) => flags.setColorAt(i, color.set(spot.tone)));
+  flags.frustumCulled = false;
+  scene.add(flags);
+  night.fades.push((k) => flags.material.color.setScalar(lerp(1, 0.5, k)));
+  scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(cordPoints), cord));
+
+  // ---- merge everything that never moves ----
+  const baked = batch.build(scene);
 
   // ---- the lights that come on at night ----
   // Fairy-light bulbs: small beads by day, glowing by night.
@@ -786,7 +810,15 @@ export async function buildWorld(scene, loader, base = './models') {
       bunch.rotation.z = Math.sin(time * 1.6 + i) * 0.06;
       bunch.rotation.x = Math.cos(time * 1.3 + i * 2) * 0.05;
     });
-    for (const flag of animated.flags) flag.rotation.x = Math.sin(time * 3 + flag.userData.phase) * 0.35;
+    flagSpots.forEach((spot, i) => {
+      dummy.position.set(spot.x, spot.y, spot.z);
+      dummy.rotation.set(Math.sin(time * 3 + spot.phase) * 0.35, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      flags.setMatrixAt(i, dummy.matrix);
+    });
+    flags.instanceMatrix.needsUpdate = true;
+    dummy.rotation.set(0, 0, 0);
     for (const pennant of animated.pennants) {
       pennant.rotation.y = Math.sin(time * 2.2 + pennant.userData.phase) * 0.45 - 0.2;
       pennant.rotation.x = Math.sin(time * 5 + pennant.userData.phase) * 0.12;
@@ -820,6 +852,7 @@ export async function buildWorld(scene, loader, base = './models') {
     blocked,
     usesRealCastle: Boolean(castleFile),
     castleKind: castleFile ? 'yours' : builtCastle ? 'built' : 'box',
+    baked,
     carousel: {
       x: carousel.position.x,
       z: carousel.position.z,

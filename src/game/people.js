@@ -37,6 +37,13 @@ export const LOOKS = {
     skirt: { top: '#d9566b', hem: '#fff3ea', pattern: 'dots', length: 0.3, flare: 0.27 },
   },
   papa: { head: 1.32, kit: 'Mage', hide: /Hat|Cape/, cloth: TEAL },
+  // The grandparents and Cousin stand in the park rather than following.
+  anya: {
+    head: 1.2, kit: 'Rogue', hide: /Cape/, cloth: { h: 268, s: 0.42, base: 0.42, gain: 0.5 }, hair: { h: 40, s: 0.06, gain: 1.5 }, bareArms: false,
+    skirt: { top: '#b79cf2', hem: '#fff3ea', pattern: 'dots', length: 0.33, flare: 0.24 },
+  },
+  peepaw: { head: 1.28, kit: 'Mage', hide: /Hat|Cape/, cloth: { h: 130, s: 0.4, base: 0.22, gain: 0.55, from: [215, 320] } },
+  cousin: { head: 1.28, kit: 'Mage', hide: /Hat|Cape/, cloth: { h: 4, s: 0.7, base: 0.3, gain: 0.55, from: [215, 320] } },
   naenae: {
     head: 0.9, kit: 'Rogue', hide: /Cape/, cloth: PINK, hair: { h: 32, s: 0.55, gain: 1.1 }, bareArms: true,
     skirt: { top: '#f58fc0', hem: '#ffffff', pattern: 'dots', length: 0.2, flare: 0.3 }, bow: '#ff6fae',

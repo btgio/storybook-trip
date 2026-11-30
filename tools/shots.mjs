@@ -140,7 +140,17 @@ if (want('lands')) {
   await snap('land-adventure-night', 1500);
   await night(0);
 }
-for (const [index, name] of [[0, 'carousel'], [1, 'flyers']]) {
+if (want('folks')) {
+  await shot([0, 3.2, 30], [0, 1.6, 44]);
+  await snap('folks', 2500);
+  await shot(null, null);
+  await page.evaluate(() => { window.__game.debug.hero.root.position.set(5.2, 0, -14.6); });
+  await snap('cart', 3000);
+  await page.click('.board', { force: true });
+  await snap('cart-treat', 900);
+  console.log('toast:', await page.evaluate(() => document.querySelector('.toast').textContent), 'treats:', await page.evaluate(() => localStorage.getItem('omft.treats')));
+}
+for (const [index, name] of [[0, 'carousel'], [1, 'flyers'], [2, 'teacups']]) {
   if (!want(name)) continue;
   await shot(null, null);
   await page.evaluate((i) => {
@@ -155,6 +165,17 @@ for (const [index, name] of [[0, 'carousel'], [1, 'flyers']]) {
     await page.keyboard.down('ArrowUp');
     await snap(`${name}-up`, 5000);
     await page.keyboard.up('ArrowUp');
+  }
+  if (name === 'teacups') {
+    await page.evaluate(() => { window.__game.debug.speed = 5; });
+    await page.keyboard.down('ArrowRight');
+    await snap(`${name}-spin`, 9000);
+    await page.keyboard.up('ArrowRight');
+    await page.keyboard.down('ArrowLeft');
+    await snap(`${name}-spin2`, 9000);
+    await page.keyboard.up('ArrowLeft');
+    console.log('teapots so far:', await page.evaluate(() => document.querySelector('.score').textContent));
+    await page.evaluate(() => { window.__game.debug.speed = 1; });
   }
   for (let i = 0; i < 6; i += 1) {
     await page.evaluate(() => window.__game.debug.wand());

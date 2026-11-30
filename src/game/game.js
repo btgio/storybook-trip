@@ -6,12 +6,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createAudio } from './audio.js';
+import { CART_STOP, COUSIN_SPOT, TREATS, buildCart, makeTreatPopup } from './cart.js';
 import { adjustFace, faceStore, pickPhoto } from './faces.js';
 import { glowUniforms, makeGlow, makeSparkles } from './glow.js';
 import { createInput } from './input.js';
 import { LOOKS, makePerson } from './people.js';
 import { createCarousel } from './rides/carousel.js';
 import { createFlyers } from './rides/flyers.js';
+import { createTeacups } from './rides/teacups.js';
 import { starGeometry } from './shapes.js';
 import { loadSlot } from './slots.js';
 import { clamp, lerp, smooth, turnToward } from './util.js';
@@ -32,6 +34,13 @@ const KEY_SPOTS = [
   [-44, -57], // Liberty Square
   [-9, -108], [44, -110], [36, -86], // Fantasyland
   [58, -20], // Tomorrowland
+];
+// Family who stand in the park instead of following: the grandparents wave
+// by the entrance and Cousin runs the treat cart on the hub.
+const OTHERS = [
+  { id: 'anya', name: 'Anya', height: 1.62, color: '#b79cf2', x: -6.6, z: 42.6, yaw: Math.PI / 2 },
+  { id: 'peepaw', name: 'Peepaw', height: 1.8, color: '#5fae6a', x: 6.6, z: 42.6, yaw: -Math.PI / 2 },
+  { id: 'cousin', name: 'Cousin', height: 1.8, color: '#e8475c', x: COUSIN_SPOT.x, z: COUSIN_SPOT.z, yaw: COUSIN_SPOT.yaw },
 ];
 const WALK_SPEED = 4.8;
 const SPARK_TONES = ['#ff5fa2', '#ffb300', '#35c4e8', '#b05cff', '#ff7a3d'].map((tone) => new THREE.Color(tone));
@@ -102,6 +111,24 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     scene.add(person.root);
     people.push(person);
   }
+  const others = [];
+  for (const member of OTHERS) {
+    const look = LOOKS[member.id];
+    const person = await makePerson({ ...member, kit: await loadKit(look.kit), look });
+    person.name = member.name;
+    await person.setFace(await faceStore.get(member.id));
+    person.root.position.set(member.x, 0, member.z);
+    person.root.rotation.y = member.yaw;
+    person.home = member.yaw;
+    person.wave = Math.random() * 3;
+    scene.add(person.root);
+    world.colliders.push({ x: member.x, z: member.z, r: 0.6 });
+    others.push(person);
+  }
+  const everyone = [...people, ...others];
+  buildCart(scene, world.colliders);
+  const treatPopup = makeTreatPopup(scene);
+  const treats = new Set(JSON.parse(localStorage.getItem('omft.treats') || '[]'));
   const hero = people[0];
   const start = { x: 0, z: 44 };
   people.forEach((person, i) => {
@@ -215,7 +242,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     muteEl.textContent = audio.isMuted() ? '\u{1F507}' : '\u{1F50A}';
   };
   // ---- rides ----
-  const rides = [createCarousel({ scene, world }), createFlyers({ scene, world })];
+  const rides = [createCarousel({ scene, world }), createFlyers({ scene, world }), createTeacups({ scene, world })];
   const stamps = JSON.parse(localStorage.getItem('omft.rides') || '{}');
   const ridesEl = hud.querySelector('.rides');
   const boardEl = hud.querySelector('.board');
@@ -260,7 +287,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     keyGlow.setStrength(lerp(0.45, 1.0, k));
     // Photo heads are stickers, not lit shapes; dim and cool them a touch after dark.
     tint.set('#ffffff').lerp(HEAD_NIGHT, k);
-    for (const person of people) person.setShade(tint);
+    for (const person of everyone) person.setShade(tint);
     world.setNight(k);
   }
   applyNight(sky.level);
@@ -309,7 +336,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   ui.appendChild(panel);
   const rows = panel.querySelector('.rows');
   const reason = (error) => (error && error.message ? String(error.message).slice(0, 80) : 'unknown');
-  for (const person of people) {
+  for (const person of everyone) {
     const row = document.createElement('div');
     row.className = 'row';
     row.innerHTML = `<span class="who"></span><button class="wide choose">Choose photo</button><button class="wide remove">No photo</button>`;
@@ -409,8 +436,34 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     mode.name = 'play';
     mode.since = time;
   }
+  // ---- Cousin's Cart ----
+  let treatReady = 0;
+  function getTreat() {
+    if (mode.name !== 'play' || time < treatReady) return;
+    audio.unlock();
+    treatReady = time + 5;
+    // A new treat each visit until all eight are collected, then any of them.
+    let pick = TREATS.findIndex((_, i) => !treats.has(i));
+    if (pick < 0) pick = Math.floor(Math.random() * TREATS.length);
+    treats.add(pick);
+    localStorage.setItem('omft.treats', JSON.stringify([...treats]));
+    const hp = hero.root.position;
+    treatPopup.show(TREATS[pick], hp.x, hp.z);
+    audio.chime(treats.size + 2);
+    burst(hp.x, 1.6, hp.z, 30, { speed: 3.5, size: 0.36, span: 1 });
+    people.forEach((person) => person.cheer());
+    others[2].cheer();
+    toast(`Cousin gave you ${TREATS[pick]}  (${treats.size} of ${TREATS.length} treats)`, 4);
+    boardEl.classList.remove('show');
+    riding.near = null;
+  }
+  // Places where a big button appears: each ride's gate, and the cart.
+  const stops = [
+    ...rides.map((ride) => ({ x: ride.gate.x, z: ride.gate.z, reach: 3, label: `${ride.icon} Ride!`, go: () => startRide(ride) })),
+    { x: CART_STOP.x, z: CART_STOP.z, reach: 3, label: '🍦 Get a treat!', go: getTreat, ready: () => time >= treatReady },
+  ];
   boardEl.addEventListener('click', () => {
-    if (riding.near) startRide(riding.near);
+    if (riding.near) riding.near.go();
   });
 
   // ---- input ----
@@ -453,11 +506,11 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   showSky();
 
   // ---- the loop ----
-  const view = { yaw: Math.PI, distance: 10.5, height: 4.9 };
+  const view = { yaw: Math.PI, distance: 10.5, height: 4.9, reach: 10.5 };
   const look = new THREE.Vector3(CASTLE.x, 15, CASTLE.z);
   const wantPosition = new THREE.Vector3();
   const wantLook = new THREE.Vector3();
-  const debug = { shot: null };
+  const debug = { shot: null, speed: 1 }; // speed is for tests only
   let greeted = false;
   let trailTimer = 0;
 
@@ -564,13 +617,28 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       for (let i = 1; i < people.length; i += 1) people[i].update(dt, 0, camera);
       if (t >= ride.seconds) finishRide();
     } else if (playing) {
-      const near = rides.find((ride) => Math.hypot(hp.x - ride.gate.x, hp.z - ride.gate.z) < 3) || null;
+      const near = stops.find((stop) => Math.hypot(hp.x - stop.x, hp.z - stop.z) < stop.reach && (!stop.ready || stop.ready())) || null;
       if (near !== riding.near) {
         riding.near = near;
         boardEl.classList.toggle('show', Boolean(near));
-        if (near) boardEl.textContent = `${near.icon} Ride!`;
+        if (near) boardEl.textContent = near.label;
       }
-      if (near && move.action) startRide(near);
+      if (near && move.action) near.go();
+    }
+    treatPopup.update(dt);
+
+    // The grandparents and Cousin turn to watch her and wave when she is close.
+    for (const person of others) {
+      const dx = hp.x - person.root.position.x;
+      const dz = hp.z - person.root.position.z;
+      const close = Math.hypot(dx, dz) < 9;
+      person.root.rotation.y = turnToward(person.root.rotation.y, close ? Math.atan2(dx, dz) : person.home, dt * 4);
+      person.wave -= dt;
+      if (close && person.wave <= 0) {
+        person.wave = 3 + Math.random() * 2;
+        person.cheer();
+      }
+      person.update(dt, 0, camera);
     }
 
     // Star Keys
@@ -652,7 +720,15 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
 
     // ---- camera ----
     // Play: behind and above her, looking ahead and a little up so the castle shows.
-    wantPosition.set(hp.x - forward.x * view.distance, view.height, hp.z - forward.z * view.distance);
+    // If a building would be in the way, the camera moves in closer and a little higher.
+    let reach = view.distance;
+    for (; reach > 3.5; reach -= 0.5) {
+      const cx = hp.x - forward.x * reach;
+      const cz = hp.z - forward.z * reach;
+      if (!world.colliders.some((c) => c.r >= 2.5 && Math.hypot(cx - c.x, cz - c.z) < c.r + 0.8)) break;
+    }
+    view.reach += (reach - view.reach) * Math.min(1, dt * 5);
+    wantPosition.set(hp.x - forward.x * view.reach, view.height + (view.distance - view.reach) * 0.3, hp.z - forward.z * view.reach);
     wantLook.set(hp.x + forward.x * 4, 2.5, hp.z + forward.z * 4);
     if (debug.shot) {
       camera.position.fromArray(debug.shot.from);
@@ -694,7 +770,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   let last = performance.now();
   let running = true;
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.min(0.05, (now - last) / 1000) * debug.speed;
     last = now;
     if (running) {
       update(dt);
@@ -715,7 +791,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     isPlaying: () => mode.name !== 'title',
     // for tests
     debug: Object.assign(debug, {
-      hero, keys, found, view, people, renderer, world, mode, scene,
+      hero, keys, found, view, people, others, renderer, world, mode, scene, getTreat,
       start: startPlaying,
       setNight: (value) => {
         sky.target = value;

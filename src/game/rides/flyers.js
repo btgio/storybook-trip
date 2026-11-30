@@ -6,6 +6,7 @@
 // See carousel.js for what a ride must provide.
 
 import * as THREE from 'three';
+import { mergeInside } from '../bake.js';
 import { makeGlow } from '../glow.js';
 import { LANDS } from '../layout.js';
 import { rideMarker, starGeometry } from '../shapes.js';
@@ -68,6 +69,9 @@ function makeElephant(tone) {
   });
   group.userData.trunk = trunk;
   group.userData.ears = ears;
+  // One mesh per colour, except the ears and trunk, which move.
+  mergeInside(trunk);
+  mergeInside(group, [trunk, ...ears]);
   return group;
 }
 
