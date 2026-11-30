@@ -6,7 +6,8 @@
 //   gate { x, z }      where the hero stands to get on
 //   exit { x, z, yaw } where the hero steps off and which way she faces; pick a
 //                      direction that leaves the camera (10 m behind her) in the open
-//   seconds            how long the ride lasts
+//   seconds            how long the ride lasts (or the longest it may last, if it has finished())
+//   finished()         optional: true when the ride is over, for rides that end after laps rather than time
 //   begin(ctx)         everyone gets on
 //   hint               one line telling the player what to do
 //   update(dt, t, ctx) called every frame; t is seconds since begin. Puts each

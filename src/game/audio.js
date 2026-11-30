@@ -196,6 +196,12 @@ export function createAudio() {
     osc.stop(t + 0.8);
   };
 
+  // The click of a coaster chain pulling the train uphill.
+  const clack = () => {
+    tone(1900, 0, 0.03, 'square', 0.035);
+    tone(240, 0, 0.05, 'triangle', 0.08);
+  };
+
   // A friendly little trumpet, for the flying elephants.
   const toot = () => {
     if (!context) return;
@@ -228,5 +234,5 @@ export function createAudio() {
     if (master) master.gain.value = muted ? 0 : 0.5;
   }
 
-  return { unlock, startMusic, resume, setTempo, bell: rideBell, toot, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
+  return { unlock, startMusic, resume, setTempo, bell: rideBell, toot, clack, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
 }

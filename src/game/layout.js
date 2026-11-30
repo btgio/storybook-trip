@@ -57,6 +57,7 @@ export function onPath(x, z, margin = 0) {
 // Ground kept clear for rides that stand beside a path rather than in a clearing: [x, z, radius].
 export const RIDE_PADS = [
   [50.5, -80, 10.5], // Spinning Teacups
+  [69, -113, 19], // Storybook Kiddie Coaster
 ];
 
 // Is this point on a path, the hub or a land's clearing? Used to keep trees,
@@ -101,7 +102,6 @@ export const ARCHES = [
 // park. Each gets an "Opening soon" signpost, and is removed from this list
 // when it opens.
 export const COMING_SOON = [
-  ['Storybook Kiddie Coaster', 54, -108],
   ['Honey Pot Ride', -14, -111],
   ['Mine Train', 9, -114],
   ['Jungle River', -53, 4],

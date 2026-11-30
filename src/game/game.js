@@ -13,6 +13,7 @@ import { createInput } from './input.js';
 import { LOOKS, makePerson } from './people.js';
 import { createCarousel } from './rides/carousel.js';
 import { createFlyers } from './rides/flyers.js';
+import { createKiddie } from './rides/kiddie.js';
 import { createTeacups } from './rides/teacups.js';
 import { starGeometry } from './shapes.js';
 import { loadSlot } from './slots.js';
@@ -242,7 +243,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     muteEl.textContent = audio.isMuted() ? '\u{1F507}' : '\u{1F50A}';
   };
   // ---- rides ----
-  const rides = [createCarousel({ scene, world }), createFlyers({ scene, world }), createTeacups({ scene, world })];
+  const rides = [createCarousel({ scene, world }), createFlyers({ scene, world }), createTeacups({ scene, world }), createKiddie({ scene, world })];
   const stamps = JSON.parse(localStorage.getItem('omft.rides') || '{}');
   const ridesEl = hud.querySelector('.rides');
   const boardEl = hud.querySelector('.board');
@@ -615,7 +616,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         scoreEl.classList.add('pop');
       }
       for (let i = 1; i < people.length; i += 1) people[i].update(dt, 0, camera);
-      if (t >= ride.seconds) finishRide();
+      if (t >= ride.seconds || (ride.finished && ride.finished())) finishRide();
     } else if (playing) {
       const near = stops.find((stop) => Math.hypot(hp.x - stop.x, hp.z - stop.z) < stop.reach && (!stop.ready || stop.ready())) || null;
       if (near !== riding.near) {

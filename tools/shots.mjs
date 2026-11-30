@@ -150,7 +150,7 @@ if (want('folks')) {
   await snap('cart-treat', 900);
   console.log('toast:', await page.evaluate(() => document.querySelector('.toast').textContent), 'treats:', await page.evaluate(() => localStorage.getItem('omft.treats')));
 }
-for (const [index, name] of [[0, 'carousel'], [1, 'flyers'], [2, 'teacups']]) {
+for (const [index, name] of [[0, 'carousel'], [1, 'flyers'], [2, 'teacups'], [3, 'kiddie']]) {
   if (!want(name)) continue;
   await shot(null, null);
   await page.evaluate((i) => {
@@ -165,6 +165,20 @@ for (const [index, name] of [[0, 'carousel'], [1, 'flyers'], [2, 'teacups']]) {
     await page.keyboard.down('ArrowUp');
     await snap(`${name}-up`, 5000);
     await page.keyboard.up('ArrowUp');
+  }
+  if (name === 'kiddie') {
+    await page.evaluate(() => { window.__game.debug.speed = 4; });
+    await page.keyboard.down('ArrowRight');
+    await snap(`${name}-hill`, 8000);
+    await snap(`${name}-top`, 6000);
+    await page.keyboard.up('ArrowRight');
+    await page.keyboard.down('ArrowLeft');
+    await snap(`${name}-drop`, 5000);
+    await page.keyboard.up('ArrowLeft');
+    await shot([52, 16, -92], [68, 2, -113]);
+    await snap(`${name}-wide`, 1500);
+    await shot(null, null);
+    await page.evaluate(() => { window.__game.debug.speed = 1; });
   }
   if (name === 'teacups') {
     await page.evaluate(() => { window.__game.debug.speed = 5; });
@@ -187,8 +201,9 @@ for (const [index, name] of [[0, 'carousel'], [1, 'flyers'], [2, 'teacups']]) {
   await night(0);
   console.log(name, 'score:', await page.evaluate(() => document.querySelector('.score').textContent));
   // Skip ahead to the last few seconds; a software renderer runs the game slowly.
-  await page.evaluate(() => { const g = window.__game.debug; g.riding.since -= g.riding.ride.seconds - 4; });
+  await page.evaluate(() => { const g = window.__game.debug; if (g.riding.ride.finished) g.speed = 8; else g.riding.since -= g.riding.ride.seconds - 4; });
   await page.waitForFunction(() => !window.__game.debug.riding.ride, null, { timeout: 240000 });
+  await page.evaluate(() => { window.__game.debug.speed = 1; });
   await snap(`${name}-after`, 1500);
   console.log('toast:', await page.evaluate(() => document.querySelector('.toast').textContent), 'stamps:', await page.evaluate(() => localStorage.getItem('omft.rides')));
 }
