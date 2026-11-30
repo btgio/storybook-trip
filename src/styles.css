@@ -393,3 +393,32 @@ body {
   transform: translate(-50%, 6px);
   box-shadow: 0 4px 0 #b23a55, 0 0 40px rgba(255, 170, 190, 0.85);
 }
+
+/* ---- the counter shown while riding ---- */
+.score {
+  position: absolute;
+  left: 50%;
+  bottom: calc(46px + env(safe-area-inset-bottom));
+  transform: translate(-50%, 250%);
+  min-width: 150px;
+  padding: 14px 40px;
+  border-radius: 999px;
+  background: #fffaf0;
+  box-shadow: 0 8px 0 #e6d3ae, 0 14px 24px rgba(59, 47, 42, 0.3);
+  font-size: 52px;
+  font-weight: 800;
+  text-align: center;
+  color: #6a3a00;
+  transition: transform 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.score.show {
+  transform: translate(-50%, 0);
+}
+.score.pop {
+  animation: pop 0.3s ease-out;
+}
+@keyframes pop {
+  0% { scale: 1; }
+  40% { scale: 1.25; }
+  100% { scale: 1; }
+}

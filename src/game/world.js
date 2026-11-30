@@ -1,5 +1,6 @@
-// The park: a street of shops leading to a castle, built from public-domain
-// model packs (KayKit by Kay Lousberg, CC0) plus a little painted ground.
+// The park: Main Street leading to the hub and the castle, with the lands
+// around it (see layout.js), built from public-domain model packs (KayKit by
+// Kay Lousberg, CC0) plus a little painted ground.
 //
 // The castle is a model slot. With no models/castle.glb the game builds its
 // own storybook castle: an original arrangement of pack towers and walls in
@@ -11,14 +12,14 @@
 import * as THREE from 'three';
 import { fromHsl, toHsl } from './dress.js';
 import { glowUniforms, makeGlow } from './glow.js';
+import { dressLands } from './lands.js';
+import { ARCHES, BOUNDS, CASTLE, CENTER, COMING_SOON, LANDS, PATHS, PLAZA, STREET, alongPath, onPath, onWalkway } from './layout.js';
+import { nameArch, soonSign } from './shapes.js';
 import { castShadows, fitToHeight, loadSlot } from './slots.js';
 import { clamp, lerp, seeded, smooth } from './util.js';
 
-export const CASTLE = { x: 0, z: -52, height: 34 };
-export const PLAZA = { x: 0, z: -24, r: 10.5 };
-export const STREET = 3.9;
-export const BOUNDS = { x: 62, zMin: -44, zMax: 60 };
-const VIEW = 160;
+export { BOUNDS, CASTLE, PLAZA, STREET };
+const VIEW = 270; // metres of painted ground, centred on the park
 
 function groundTexture() {
   const S = 2048;
@@ -27,8 +28,8 @@ function groundTexture() {
   canvas.height = S;
   const g = canvas.getContext('2d');
   const random = seeded(5);
-  const px = (x) => ((x + VIEW / 2) / VIEW) * S;
-  const pz = (z) => ((z + VIEW / 2) / VIEW) * S;
+  const px = (x) => ((x - CENTER.x + VIEW / 2) / VIEW) * S;
+  const pz = (z) => ((z - CENTER.z + VIEW / 2) / VIEW) * S;
   const m = S / VIEW;
   const grass = '#8fcb5c';
   g.fillStyle = grass;
@@ -51,31 +52,35 @@ function groundTexture() {
   g.fillStyle = edge;
   g.fillRect(0, 0, S, S);
 
-  const street = (width, color) => {
+  // Every path and clearing, first a darker edge and then the paving.
+  const pave = (extra, color) => {
     g.strokeStyle = color;
     g.fillStyle = color;
     g.lineCap = 'round';
-    g.lineWidth = width * m;
-    g.beginPath();
-    g.moveTo(px(0), pz(70));
-    g.lineTo(px(0), pz(CASTLE.z + 14));
-    g.stroke();
-    g.beginPath();
-    g.arc(px(PLAZA.x), pz(PLAZA.z), (PLAZA.r + (width - STREET * 2) / 2) * m, 0, Math.PI * 2);
-    g.fill();
+    g.lineJoin = 'round';
+    for (const [points, width] of PATHS) {
+      g.lineWidth = (width + extra) * m;
+      g.beginPath();
+      points.forEach(([x, z], i) => (i ? g.lineTo(px(x), pz(z)) : g.moveTo(px(x), pz(z))));
+      g.stroke();
+    }
+    for (const spot of [PLAZA, ...Object.values(LANDS)]) {
+      g.beginPath();
+      g.arc(px(spot.x), pz(spot.z), (spot.r + extra / 2) * m, 0, Math.PI * 2);
+      g.fill();
+    }
   };
-  street(STREET * 2 + 1, '#d3b783');
-  street(STREET * 2, '#ecd6a6');
-  for (let i = 0; i < 2400; i += 1) {
-    const onPlaza = random() < 0.3;
-    const a = random() * Math.PI * 2;
-    const r = Math.sqrt(random()) * PLAZA.r;
-    const x = onPlaza ? PLAZA.x + Math.cos(a) * r : random.range(-STREET + 0.3, STREET - 0.3);
-    const z = onPlaza ? PLAZA.z + Math.sin(a) * r : random.range(CASTLE.z + 14, 70);
+  pave(1, '#d3b783');
+  pave(0, '#ecd6a6');
+  // Pebbles scattered on the paving.
+  for (let i = 0; i < 9000; i += 1) {
+    const x = random.range(BOUNDS.xMin, BOUNDS.xMax);
+    const z = random.range(BOUNDS.zMin, 70);
+    if (!onWalkway(x, z, -0.3)) continue;
     g.globalAlpha = 0.3;
     g.fillStyle = random() < 0.5 ? '#d3b783' : '#fff3d6';
     g.beginPath();
-    g.ellipse(px(x), pz(z), 2 + random() * 5, 1.5 + random() * 3, random() * 3, 0, Math.PI * 2);
+    g.ellipse(px(x), pz(z), 1.5 + random() * 3.5, 1 + random() * 2.2, random() * 3, 0, Math.PI * 2);
     g.fill();
   }
   g.globalAlpha = 0.8;
@@ -242,6 +247,7 @@ export async function buildWorld(scene, loader, base = './models') {
   grass.receiveShadow = true;
   const painted = new THREE.Mesh(new THREE.PlaneGeometry(VIEW, VIEW), new THREE.MeshLambertMaterial({ map: groundTexture() }));
   painted.rotation.x = -Math.PI / 2;
+  painted.position.set(CENTER.x, 0, CENTER.z);
   painted.receiveShadow = true;
   scene.add(grass, painted);
 
@@ -342,19 +348,19 @@ export async function buildWorld(scene, loader, base = './models') {
       await tower('building_castle_blue', 0, 0, 9, 16);
       await tower('building_tower_B_blue', -13, 4, 7.2, 5);
       await tower('building_tower_B_blue', 13, 4, 7.2, 5);
-      await tower('building_tower_A_blue', -22, 8, 6, 4);
-      await tower('building_tower_A_blue', 22, 8, 6, 4);
+      await tower('building_tower_A_blue', -20.4, 13, 6, 3.6);
+      await tower('building_tower_A_blue', 20.4, 13, 6, 3.6);
       await tower('building_tower_A_blue', -8, -9, 10, 5);
       await tower('building_tower_A_blue', 8, -9, 10, 5);
       await tower('wall_straight_gate', 0, 14, 6.4, 3, { finial: false });
       let wall = null;
-      for (const x of [-12.8, 12.8, -25.6, 25.6]) wall = await tower('wall_straight', x, 14, 6.4, 3, { finial: false });
-      solid(-19, CASTLE.z + 14, 8);
-      solid(19, CASTLE.z + 14, 8);
+      for (const x of [-12.8, 12.8]) wall = await tower('wall_straight', x, 14, 6.4, 3.4, { finial: false });
+      // The wall is one long barrier. The ways round to Fantasyland are the side paths.
+      for (const x of [-17, -8.5, -4.5, 4.5, 8.5, 17]) solid(x, CASTLE.z + 14, 3.2);
       // Fairy lights along the top edge of the wall.
       const wallBox = new THREE.Box3().setFromObject(wall);
       for (let i = 0; i <= 44; i += 1) {
-        const x = lerp(-31, 31, i / 44);
+        const x = lerp(-18.6, 18.6, i / 44);
         if (Math.abs(x) < 6.6) continue;
         bulbs.push({ x, y: wallBox.max.y + 0.12, z: wallBox.max.z - 0.25, tone: bulbTones[i % bulbTones.length] });
       }
@@ -384,10 +390,6 @@ export async function buildWorld(scene, loader, base = './models') {
       shopIndex += 1;
     }
   }
-  await put('hex', 'building_market_red', -15.5, -22, 4, 0.7);
-  await put('hex', 'building_market_yellow', 15.5, -22, 4, -0.7);
-  solid(-15.5, -22, 3.6);
-  solid(15.5, -22, 3.6);
   await put('hex', 'building_well_blue', PLAZA.x, PLAZA.z, 4.4);
   solid(PLAZA.x, PLAZA.z, 1.8);
   await put('hex', 'tent', -17, 12, 4.4, 0.4);
@@ -395,19 +397,9 @@ export async function buildWorld(scene, loader, base = './models') {
   solid(-17, 12, 2);
   solid(18, -6, 2);
 
-  // A windmill with turning sails, peeking over the rooftops.
-  try {
-    const mill = await put('hex', 'building_windmill_blue', 27, 14, 9, -0.9);
-    solid(27, 14, 5);
-    const fan = mill.getObjectByName('building_windmill_top_fan_blue');
-    if (fan) animated.spinners.push({ object: fan, axis: 'z', speed: 0.7 });
-  } catch {
-    /* the park is fine without it */
-  }
-
   // ---- the carousel: built here from simple shapes ----
   const carousel = new THREE.Group();
-  carousel.position.set(-27, 0, -14);
+  carousel.position.set(LANDS.fantasy.x, 0, LANDS.fantasy.z); // the middle of Fantasyland, behind the castle
   {
     const cream = new THREE.MeshLambertMaterial({ color: '#fff3dc' });
     const rose = new THREE.MeshLambertMaterial({ color: '#e8607a' });
@@ -540,7 +532,7 @@ export async function buildWorld(scene, loader, base = './models') {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 4.4, 6), new THREE.MeshLambertMaterial({ color: '#5b4b6b' }));
     const px = PLAZA.x + Math.cos(a) * (PLAZA.r - 0.6);
     const pz = PLAZA.z + Math.sin(a) * (PLAZA.r - 0.6);
-    if (Math.abs(px) < STREET + 0.5) continue;
+    if (onPath(px, pz, 0.8)) continue;
     pole.position.set(px, 2.2, pz);
     pole.castShadow = true;
     const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), gold);
@@ -569,45 +561,62 @@ export async function buildWorld(scene, loader, base = './models') {
   balloonBunch(STREET + 1.1, 14.5);
   balloonBunch(-(STREET + 1.1), 4.5);
   balloonBunch(STREET + 1.1, -5.5);
-  balloonBunch(-12.5, -19.5);
-  balloonBunch(12.5, -19.5);
+  balloonBunch(-6.6, -34.6);
+  balloonBunch(6.6, -34.6);
+
+  // ---- the lands around the hub, and their names over the paths ----
+  const blocked = (x, z, margin = 0) => onWalkway(x, z, margin) || colliders.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + margin);
+  await dressLands({ scene, put, solid, random, gold, shared, bulbs, bulbTones, lampSpots, animated, lightString, balloonBunch, onWalkway, onPath, blocked });
+  for (const [name, path, distance] of ARCHES) {
+    const spot = alongPath(path, distance);
+    const arch = nameArch(name, { width: spot.width + 1.6 });
+    arch.position.set(spot.x, 0, spot.z);
+    arch.rotation.y = spot.turn;
+    scene.add(arch);
+    for (const side of [-1, 1]) solid(spot.x + Math.cos(spot.turn) * side * (spot.width / 2 + 0.8), spot.z - Math.sin(spot.turn) * side * (spot.width / 2 + 0.8), 0.35);
+  }
+
+  for (const [name, x, z] of COMING_SOON) {
+    const sign = soonSign(name);
+    sign.position.set(x, 0, z);
+    scene.add(sign);
+    solid(x, z, 0.4);
+  }
 
   // ---- nature ----
-  const blocked = (x, z, margin = 0) =>
-    (z > CASTLE.z + 10 && Math.abs(x) < STREET + margin) ||
-    Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + margin ||
-    colliders.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + margin);
-
   let trees = 0;
-  while (trees < 70) {
-    const x = random.range(-BOUNDS.x - 6, BOUNDS.x + 6);
-    const z = random.range(BOUNDS.zMin - 26, BOUNDS.zMax + 8);
-    const street = z > -36 && z < 50 && Math.abs(x) < 17;
-    if (street || blocked(x, z, 3)) continue;
+  let tries = 0;
+  while (trees < 150 && tries < 4000) {
+    tries += 1;
+    const x = random.range(BOUNDS.xMin - 8, BOUNDS.xMax + 8);
+    const z = random.range(BOUNDS.zMin - 10, BOUNDS.zMax + 8);
+    const mainStreet = z > -36 && z < 50 && Math.abs(x) < 17;
+    if (mainStreet || blocked(x, z, 3.2)) continue;
     const scale = random.range(5, 8);
     await put('hex', random.pick(['tree_single_A', 'tree_single_B', 'tree_single_A']), x, z, scale, random() * 6.28);
     solid(x, z, 0.5);
     trees += 1;
   }
-  for (let i = 0; i < 26; i += 1) {
-    const a = (i / 26) * Math.PI * 2 + random.range(-0.1, 0.1);
-    const r = random.range(74, 92);
-    await put('hex', random.pick(['trees_A_large', 'trees_B_large', 'trees_A_medium', 'trees_B_medium']), Math.cos(a) * r, Math.sin(a) * r + 4, random.range(6, 9), random() * 6.28, 0, { cast: false });
+  // Rings of woods, hills and mountains around the whole park.
+  for (let i = 0; i < 40; i += 1) {
+    const a = (i / 40) * Math.PI * 2 + random.range(-0.08, 0.08);
+    const r = random.range(128, 146);
+    await put('hex', random.pick(['trees_A_large', 'trees_B_large', 'trees_A_medium', 'trees_B_medium']), CENTER.x + Math.cos(a) * r, CENTER.z + Math.sin(a) * r, random.range(6, 9), random() * 6.28, 0, { cast: false });
   }
-  for (let i = 0; i < 18; i += 1) {
-    const a = (i / 18) * Math.PI * 2 + random.range(-0.12, 0.12);
-    const r = random.range(104, 132);
-    await put('hex', random.pick(['hills_A_trees', 'hills_B_trees', 'hills_C_trees', 'hills_A', 'hills_B']), Math.cos(a) * r, Math.sin(a) * r, random.range(13, 19), random() * 6.28, 0, { cast: false });
-  }
-  for (let i = 0; i < 18; i += 1) {
-    const a = (i / 18) * Math.PI * 2 + random.range(-0.1, 0.1);
-    const r = random.range(178, 232);
-    await put('hex', random.pick(['mountain_A_grass_trees', 'mountain_B_grass_trees', 'mountain_C_grass_trees', 'mountain_A_grass', 'mountain_B']), Math.cos(a) * r, Math.sin(a) * r, random.range(26, 40), random() * 6.28, 0, { cast: false });
+  for (let i = 0; i < 24; i += 1) {
+    const a = (i / 24) * Math.PI * 2 + random.range(-0.1, 0.1);
+    const r = random.range(158, 186);
+    await put('hex', random.pick(['hills_A_trees', 'hills_B_trees', 'hills_C_trees', 'hills_A', 'hills_B']), CENTER.x + Math.cos(a) * r, CENTER.z + Math.sin(a) * r, random.range(14, 20), random() * 6.28, 0, { cast: false });
   }
   for (let i = 0; i < 22; i += 1) {
-    const x = random.range(-50, 50);
-    const z = random.range(-34, 54);
-    if (Math.abs(x) < 18 || blocked(x, z, 1.5)) continue;
+    const a = (i / 22) * Math.PI * 2 + random.range(-0.1, 0.1);
+    const r = random.range(225, 280);
+    await put('hex', random.pick(['mountain_A_grass_trees', 'mountain_B_grass_trees', 'mountain_C_grass_trees', 'mountain_A_grass', 'mountain_B']), CENTER.x + Math.cos(a) * r, CENTER.z + Math.sin(a) * r, random.range(30, 46), random() * 6.28, 0, { cast: false });
+  }
+  for (let i = 0; i < 40; i += 1) {
+    const x = random.range(BOUNDS.xMin, BOUNDS.xMax);
+    const z = random.range(BOUNDS.zMin, BOUNDS.zMax);
+    if ((Math.abs(x) < 18 && z > -36) || blocked(x, z, 1.5)) continue;
     const scale = random.range(2.4, 4.5);
     await put('hex', `rock_single_${random.pick(['A', 'B', 'C', 'D', 'E'])}`, x, z, scale, random() * 6.28);
     solid(x, z, scale * 0.22);
@@ -619,8 +628,8 @@ export async function buildWorld(scene, loader, base = './models') {
   cloudMat.emissiveIntensity = 0.25;
   for (let i = 0; i < 16; i += 1) {
     const a = (i / 16) * Math.PI * 2 + random.range(-0.2, 0.2);
-    const r = random.range(90, 210);
-    const cloud = await put('hex', random() < 0.6 ? 'cloud_big' : 'cloud_small', Math.cos(a) * r, Math.sin(a) * r, random.range(7, 13), random() * 6.28, random.range(46, 78), { cast: false, skin: cloudMat });
+    const r = random.range(90, 240);
+    const cloud = await put('hex', random() < 0.6 ? 'cloud_big' : 'cloud_small', CENTER.x + Math.cos(a) * r, CENTER.z + Math.sin(a) * r, random.range(7, 13), random() * 6.28, random.range(46, 78), { cast: false, skin: cloudMat });
     cloud.traverse((o) => {
       if (o.isMesh) o.receiveShadow = false;
     });
@@ -700,7 +709,8 @@ export async function buildWorld(scene, loader, base = './models') {
   const pools = new THREE.InstancedMesh(poolGeo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(poolCanvas), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), lampSpots.length);
   lampSpots.forEach((spot, i) => {
     lampGlow.position.setXYZ(i, spot.x, spot.y, spot.z);
-    lampGlow.color.setXYZ(i, 1, 0.78, 0.45);
+    const tone = spot.tone || [1, 0.78, 0.45];
+    lampGlow.color.setXYZ(i, tone[0], tone[1], tone[2]);
     lampGlow.size.setX(i, spot.size);
     dummy.position.set(spot.x, 0.04 + i * 0.0004, spot.z);
     dummy.scale.set(spot.size * 1.9, 1, spot.size * 1.9);

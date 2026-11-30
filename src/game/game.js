@@ -11,6 +11,8 @@ import { glowUniforms, makeGlow, makeSparkles } from './glow.js';
 import { createInput } from './input.js';
 import { LOOKS, makePerson } from './people.js';
 import { createCarousel } from './rides/carousel.js';
+import { createFlyers } from './rides/flyers.js';
+import { starGeometry } from './shapes.js';
 import { loadSlot } from './slots.js';
 import { clamp, lerp, smooth, turnToward } from './util.js';
 import { BOUNDS, CASTLE, PLAZA, buildWorld } from './world.js';
@@ -22,27 +24,18 @@ const FAMILY = [
   { id: 'papa', name: 'Papa', file: 'papa.glb', height: 1.85, color: '#3f9aa0' },
   { id: 'naenae', name: 'Nae Nae', file: 'naenae.glb', height: 0.9, color: '#f58fc0' },
 ];
+// Twelve Star Keys, spread over every land so there is a reason to explore.
 const KEY_SPOTS = [
-  [0, 22], [-5.6, 9], [5.6, -4], [-16, 31], [17, 26], [-19, 2],
-  [20, 6], [-7, -24], [7.5, -29], [-24, -24], [25, -18], [0, -35],
+  [0, 20], [5.6, -4], [-7, -26], // Main Street and the hub
+  [-52, -1], [-40, -12], // Adventureland
+  [-82, -40], [-70, -22], // Frontierland
+  [-44, -57], // Liberty Square
+  [-9, -108], [44, -110], [36, -86], // Fantasyland
+  [58, -20], // Tomorrowland
 ];
-const WALK_SPEED = 4.2;
+const WALK_SPEED = 4.8;
 const SPARK_TONES = ['#ff5fa2', '#ffb300', '#35c4e8', '#b05cff', '#ff7a3d'].map((tone) => new THREE.Color(tone));
 const FIRE_TONES = ['#ff5a7a', '#ffd24a', '#6fd6ff', '#b98cff', '#7dffb0', '#ff9a4a', '#ffffff'].map((tone) => new THREE.Color(tone));
-
-function starGeometry() {
-  const shape = new THREE.Shape();
-  for (let i = 0; i < 10; i += 1) {
-    const r = i % 2 === 0 ? 0.42 : 0.18;
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    if (i === 0) shape.moveTo(Math.cos(a) * r, -Math.sin(a) * r);
-    else shape.lineTo(Math.cos(a) * r, -Math.sin(a) * r);
-  }
-  shape.closePath();
-  const geometry = new THREE.ExtrudeGeometry(shape, { depth: 0.14, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 });
-  geometry.center();
-  return geometry;
-}
 
 export async function createGame({ canvas, ui, onProgress = () => {} }) {
   const audio = createAudio();
@@ -202,6 +195,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     <div class="pill keys"><span class="star">★</span><span class="count"></span></div>
     <div class="pill stamps"><span class="ticket">🎟</span><span class="rides"></span></div>
     <button class="board"></button>
+    <div class="score"></div>
     <div class="buttons">
       <button class="round sky" aria-label="Day or night"></button>
       <button class="round mute" aria-label="Sound"></button>
@@ -221,7 +215,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     muteEl.textContent = audio.isMuted() ? '\u{1F507}' : '\u{1F50A}';
   };
   // ---- rides ----
-  const rides = [createCarousel({ scene, world })];
+  const rides = [createCarousel({ scene, world }), createFlyers({ scene, world })];
   const stamps = JSON.parse(localStorage.getItem('omft.rides') || '{}');
   const ridesEl = hud.querySelector('.rides');
   const boardEl = hud.querySelector('.board');
@@ -230,7 +224,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     ridesEl.textContent = String(total);
     hud.querySelector('.stamps').style.display = total ? '' : 'none';
   };
-  const riding = { ride: null, since: 0, near: null };
+  const scoreEl = hud.querySelector('.score');
+  const riding = { ride: null, since: 0, near: null, tap: false, shown: '' };
   showStamps();
   showCount();
   showMute();
@@ -283,6 +278,13 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   hud.querySelector('.wand').addEventListener('click', () => {
     audio.unlock();
     if (time < wandReady) return;
+    if (riding.ride) {
+      // On a ride the wand is the ride's button.
+      wandReady = time + 0.25;
+      riding.tap = true;
+      hero.cheer();
+      return;
+    }
     wandReady = time + 0.7;
     const hp = hero.root.position;
     hero.cheer();
@@ -360,7 +362,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
   // ---- getting on and off rides ----
-  const rideContext = { people, hero, audio, burst };
+  const rideContext = { people, hero, audio, burst, move: { x: 0, y: 0 }, tap: false };
   function startRide(ride) {
     if (mode.name !== 'play' || riding.ride) return;
     audio.unlock();
@@ -372,12 +374,17 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     ride.begin(rideContext);
     audio.bell();
     audio.setTempo(1.3);
-    toast(`${ride.icon} ${ride.name}! Tap the wand to wave.`, 3.5);
+    riding.tap = false;
+    riding.shown = '';
+    scoreEl.classList.add('show');
+    toast(`${ride.icon} ${ride.name}! ${ride.hint}`, 5);
   }
   function finishRide() {
     const ride = riding.ride;
+    const summary = ride.summary();
     ride.end(rideContext);
     riding.ride = null;
+    scoreEl.classList.remove('show');
     riding.near = null; // so the board button comes back if she is still by the gate
     audio.setTempo(1);
     // Everyone steps off at the ride's exit, facing the way it says.
@@ -398,7 +405,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     showStamps();
     audio.fanfare();
     burst(hero.root.position.x, 1.4, hero.root.position.z, 50, { speed: 4.5, size: 0.42, span: 1.2, up: 2.4 });
-    toast(`${ride.icon} You earned a ${ride.name} stamp!`, 4);
+    toast(`${ride.icon} ${summary} You earned a stamp!`, 5);
     mode.name = 'play';
     mode.since = time;
   }
@@ -465,7 +472,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         position.z = c.z + (dz / d) * min;
       }
     }
-    position.x = clamp(position.x, -BOUNDS.x, BOUNDS.x);
+    position.x = clamp(position.x, BOUNDS.xMin, BOUNDS.xMax);
     position.z = clamp(position.z, BOUNDS.zMin, BOUNDS.zMax);
   }
 
@@ -535,11 +542,25 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     }
 
     // Rides: a board button near a gate, and the ride itself.
-    for (const ride of rides) ride.idle(time, Boolean(riding.ride));
+    for (const ride of rides) ride.idle(time, riding.ride === ride, dt);
     if (riding.ride) {
       const ride = riding.ride;
       const t = time - riding.since;
+      rideContext.move.x = pressed.x;
+      rideContext.move.y = pressed.y;
+      rideContext.time = time;
+      rideContext.tap = riding.tap || pressed.action;
+      riding.tap = false;
+      if (rideContext.tap && pressed.action) hero.cheer();
       ride.update(dt, t, rideContext);
+      const shown = ride.score();
+      if (shown !== riding.shown) {
+        riding.shown = shown;
+        scoreEl.textContent = shown;
+        scoreEl.classList.remove('pop');
+        void scoreEl.offsetWidth; // restart the little bounce
+        scoreEl.classList.add('pop');
+      }
       for (let i = 1; i < people.length; i += 1) people[i].update(dt, 0, camera);
       if (t >= ride.seconds) finishRide();
     } else if (playing) {
@@ -624,7 +645,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
 
     if (playing && !greeted && time - mode.since > 0.8) {
       greeted = true;
-      toast(move.gamepad ? 'Use the stick to walk. Find the Star Keys and ride the carousel!' : 'Touch and drag to walk. Find the Star Keys and ride the carousel!', 6);
+      toast(move.gamepad ? 'Use the stick to walk. Find the Star Keys and the rides!' : 'Touch and drag to walk. Find the Star Keys and the rides!', 6);
     }
 
     world.update(time, dt);
@@ -694,7 +715,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     isPlaying: () => mode.name !== 'title',
     // for tests
     debug: Object.assign(debug, {
-      hero, keys, found, view, people, renderer, world, mode,
+      hero, keys, found, view, people, renderer, world, mode, scene,
       start: startPlaying,
       setNight: (value) => {
         sky.target = value;

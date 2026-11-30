@@ -1,4 +1,5 @@
-// The Starlight Carousel: the first ride.
+// The Starlight Carousel: the first ride. Golden stars hang just outside the
+// horses; tap the wand as one goes by to catch it.
 //
 // A ride is a plain object the game can run without knowing what it is:
 //   id, name, icon     what it is called, and its picture on the board button
@@ -7,13 +8,21 @@
 //                      direction that leaves the camera (10 m behind her) in the open
 //   seconds            how long the ride lasts
 //   begin(ctx)         everyone gets on
+//   hint               one line telling the player what to do
 //   update(dt, t, ctx) called every frame; t is seconds since begin. Puts each
-//                      rider where they belong.
+//                      rider where they belong and runs the ride's little game.
+//   score()            what to show in the counter while riding, e.g. "⭐ 4"
+//   summary()          one line for the end, e.g. "You caught 9 stars!"
 //   view(t, ctx, position, look)  where the camera should be and look
+//   idle(time, riding, dt)  called every frame, riding or not (riding = this ride is running)
 //   end(ctx)           everyone gets off; the game puts them back at the gate
-// ctx = { people, hero, audio, burst(x, y, z, count, options) }
+// ctx = { people, hero, audio, time, burst(x, y, z, count, options),
+//         move { x, y } the stick, tap: true on a frame when the wand was pressed }
+// Every ride must give the player something to do, and can never be failed.
 
 import * as THREE from 'three';
+import { makeGlow } from '../glow.js';
+import { rideMarker, starGeometry } from '../shapes.js';
 
 // Which horse each family member rides, in family order (hero, Mama, Papa,
 // Nae Nae): four horses in a row, the two girls in the middle.
@@ -24,38 +33,31 @@ export function createCarousel({ scene, world }) {
   const gate = { x: c.x + 8.2, z: c.z + 0.6 };
   const at = new THREE.Vector3();
 
-  // A golden ring on the ground and a floating sign show where to get on.
-  const marker = new THREE.Group();
-  marker.position.set(gate.x, 0, gate.z);
-  const ringMat = new THREE.MeshBasicMaterial({ color: '#ffd24a', transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.6, 40), ringMat);
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.06;
-  const sign = document.createElement('canvas');
-  sign.width = 384;
-  sign.height = 160;
-  {
-    const g = sign.getContext('2d');
-    g.fillStyle = '#fffaf0';
-    g.strokeStyle = '#e8607a';
-    g.lineWidth = 12;
-    g.beginPath();
-    g.roundRect(8, 8, 368, 144, 60);
-    g.fill();
-    g.stroke();
-    g.fillStyle = '#c8553d';
-    g.font = '800 84px ui-rounded, system-ui, sans-serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText('RIDE', 192, 86);
+  const marker = rideMarker(scene, gate);
+
+  // The stars to catch: fixed in place just outside the platform, so the
+  // horses carry the family past them one after another.
+  const STARS = 6;
+  const REACH = 0.42; // how close (in angle) a star must be to the hero to be caught
+  const starMat = new THREE.MeshPhongMaterial({ color: '#ffd24a', emissive: '#f2a81d', emissiveIntensity: 0.7, shininess: 90, specular: '#fff6c9' });
+  const starGeo = starGeometry();
+  const starGlow = makeGlow(STARS, { twinkle: 0.4, speed: 3, strength: 0 });
+  const stars = [];
+  for (let i = 0; i < STARS; i += 1) {
+    const angle = (i / STARS) * Math.PI * 2 + 0.3;
+    const mesh = new THREE.Mesh(starGeo, starMat);
+    mesh.position.set(c.x + Math.cos(angle) * 5.1, 2.7, c.z - Math.sin(angle) * 5.1);
+    mesh.visible = false;
+    scene.add(mesh);
+    starGlow.position.setXYZ(i, mesh.position.x, mesh.position.y, mesh.position.z);
+    starGlow.color.setXYZ(i, 1, 0.8, 0.3);
+    starGlow.size.setX(i, 0);
+    starGlow.phase.setX(i, i * 0.17);
+    stars.push({ mesh, angle, back: 0 });
   }
-  const signTexture = new THREE.CanvasTexture(sign);
-  signTexture.colorSpace = THREE.SRGBColorSpace;
-  const board = new THREE.Sprite(new THREE.SpriteMaterial({ map: signTexture, depthWrite: false }));
-  board.scale.set(2.4, 1.0, 1);
-  board.position.y = 3.1;
-  marker.add(ring, board);
-  scene.add(marker);
+  scene.add(starGlow.points);
+  let caught = 0;
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
   return {
     id: 'carousel',
@@ -63,14 +65,14 @@ export function createCarousel({ scene, world }) {
     icon: '🎠',
     gate,
     exit: { x: gate.x + 1.5, z: gate.z, yaw: Math.PI },
-    seconds: 30,
+    seconds: 32,
+    hint: 'Tap the wand when a star comes close!',
+    score: () => `⭐ ${caught}`,
+    summary: () => (caught === 1 ? 'You caught 1 star!' : `You caught ${caught} stars!`),
 
     // Called every frame, riding or not, so the marker can pulse.
     idle(time, riding) {
-      marker.visible = !riding;
-      ring.scale.setScalar(1 + Math.sin(time * 3) * 0.08);
-      ringMat.opacity = 0.65 + Math.sin(time * 3) * 0.25;
-      board.position.y = 3.1 + Math.sin(time * 2) * 0.15;
+      marker.idle(time, riding);
     },
 
     begin({ people }) {
@@ -78,11 +80,49 @@ export function createCarousel({ scene, world }) {
         person.sit(true);
         c.seats[HORSES[i % HORSES.length]].userData.pole.visible = false;
       });
-      c.setSpeed(1.1);
+      c.setSpeed(1.0);
+      caught = 0;
+      starGlow.setStrength(0.9);
+      stars.forEach((star, i) => {
+        star.back = 0;
+        star.mesh.visible = true;
+        starGlow.size.setX(i, 2.6);
+      });
+      starGlow.size.needsUpdate = true;
     },
 
-    update(dt, t, { people }) {
+    update(dt, t, { people, tap, audio, burst }) {
       if (t > this.seconds - 5) c.setSpeed(0.25);
+      // The star game.
+      const hero = c.ring.rotation.y + c.seats[HORSES[0]].rotation.y;
+      let best = null;
+      stars.forEach((star, i) => {
+        if (!star.mesh.visible) {
+          star.back -= dt;
+          if (star.back <= 0 && Math.abs(wrap(star.angle - hero)) > 1.2) {
+            star.mesh.visible = true;
+            starGlow.size.setX(i, 2.6);
+            starGlow.size.needsUpdate = true;
+          }
+          return;
+        }
+        const gap = Math.abs(wrap(star.angle - hero));
+        const near = gap < REACH;
+        // A star in reach grows and spins faster: "now!"
+        star.mesh.scale.setScalar(near ? 1.9 : 1.2);
+        star.mesh.rotation.y += dt * (near ? 9 : 2);
+        if (near && (!best || gap < best.gap)) best = { star, i, gap };
+      });
+      if (tap && best) {
+        const { star, i } = best;
+        star.mesh.visible = false;
+        star.back = 2.4;
+        starGlow.size.setX(i, 0);
+        starGlow.size.needsUpdate = true;
+        caught += 1;
+        audio.chime(caught - 1);
+        burst(star.mesh.position.x, star.mesh.position.y, star.mesh.position.z, 26, { speed: 3.5, size: 0.36, span: 0.9 });
+      }
       people.forEach((person, i) => {
         const seat = c.seats[HORSES[i % HORSES.length]];
         seat.userData.horse.getWorldPosition(at);
@@ -107,6 +147,10 @@ export function createCarousel({ scene, world }) {
         c.seats[HORSES[i % HORSES.length]].userData.pole.visible = true;
       });
       c.setSpeed(0.45);
+      starGlow.setStrength(0);
+      stars.forEach((star) => {
+        star.mesh.visible = false;
+      });
     },
   };
 }

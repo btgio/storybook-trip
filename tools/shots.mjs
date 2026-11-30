@@ -108,26 +108,68 @@ if (want('carousel')) {
   await snap('carousel-night');
   await night(0);
 }
-if (want('ride')) {
-  await shot(null, null);
-  await page.evaluate(() => {
+if (want('map')) {
+  await page.evaluate(() => { window.__game.debug.scene.fog.far = 2000; });
+  await shot([-11, 250, -36.9], [-11, 0, -37]);
+  await snap('map', 2500);
+  await page.evaluate(() => { window.__game.debug.scene.fog.far = 300; });
+  const bad = await page.evaluate(() => {
     const g = window.__game.debug;
-    const ride = g.rides[0];
-    g.hero.root.position.set(ride.gate.x + 0.5, 0, ride.gate.z);
+    return g.keys.filter((k) => g.world.colliders.some((c) => Math.hypot(k.x - c.x, k.z - c.z) < c.r + 0.4)).map((k) => [k.x, k.z]);
   });
-  await snap('ride-gate', 2500);
-  await page.click('.board', { force: true });
-  await snap('ride-1', 5000);
-  await page.evaluate(() => window.__game.debug.wand());
-  await snap('ride-2', 4000);
+  console.log('keys inside something:', JSON.stringify(bad));
+}
+if (want('lands')) {
+  const views = {
+    hub: [[0, 9, 6], [0, 6, -40]],
+    adventure: [[-28, 7, -12], [-50, 2, -5]],
+    frontier: [[-56, 8, -40], [-82, 3, -45]],
+    liberty: [[-24, 6, -40], [-44, 3, -55]],
+    fantasy: [[-26, 9, -76], [2, 2, -100]],
+    circus: [[20, 7, -100], [44, 2, -116]],
+    tomorrow: [[22, 6, -24], [56, 5, -26]],
+  };
+  for (const [name, [from, to]] of Object.entries(views)) {
+    await shot(from, to);
+    await snap(`land-${name}`, 1500);
+  }
   await night(1);
-  await snap('ride-night', 3000);
+  await shot(...views.tomorrow);
+  await snap('land-tomorrow-night', 1500);
+  await shot(...views.adventure);
+  await snap('land-adventure-night', 1500);
   await night(0);
+}
+for (const [index, name] of [[0, 'carousel'], [1, 'flyers']]) {
+  if (!want(name)) continue;
+  await shot(null, null);
+  await page.evaluate((i) => {
+    const g = window.__game.debug;
+    const ride = g.rides[i];
+    g.hero.root.position.set(ride.gate.x, 0, ride.gate.z + 0.4);
+  }, index);
+  await snap(`${name}-gate`, 2500);
+  await page.click('.board', { force: true });
+  await snap(`${name}-1`, 5000);
+  if (name === 'flyers') {
+    await page.keyboard.down('ArrowUp');
+    await snap(`${name}-up`, 5000);
+    await page.keyboard.up('ArrowUp');
+  }
+  for (let i = 0; i < 6; i += 1) {
+    await page.evaluate(() => window.__game.debug.wand());
+    await page.waitForTimeout(700);
+  }
+  await snap(`${name}-2`, 300);
+  await night(1);
+  await snap(`${name}-night`, 3000);
+  await night(0);
+  console.log(name, 'score:', await page.evaluate(() => document.querySelector('.score').textContent));
   // Skip ahead to the last few seconds; a software renderer runs the game slowly.
-  await page.evaluate(() => { window.__game.debug.riding.since -= 26; });
+  await page.evaluate(() => { const g = window.__game.debug; g.riding.since -= g.riding.ride.seconds - 4; });
   await page.waitForFunction(() => !window.__game.debug.riding.ride, null, { timeout: 240000 });
-  await snap('ride-after', 1500);
-  console.log('stamps:', await page.evaluate(() => localStorage.getItem('omft.rides')));
+  await snap(`${name}-after`, 1500);
+  console.log('toast:', await page.evaluate(() => document.querySelector('.toast').textContent), 'stamps:', await page.evaluate(() => localStorage.getItem('omft.rides')));
 }
 if (want('walk')) {
   await shot(null, null);

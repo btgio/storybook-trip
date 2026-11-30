@@ -196,6 +196,30 @@ export function createAudio() {
     osc.stop(t + 0.8);
   };
 
+  // A friendly little trumpet, for the flying elephants.
+  const toot = () => {
+    if (!context) return;
+    const t = context.currentTime;
+    [[233, 0, 0.16], [311, 0.14, 0.34]].forEach(([frequency, start, length]) => {
+      const osc = context.createOscillator();
+      const filter = context.createBiquadFilter();
+      const gain = context.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(frequency * 0.94, t + start);
+      osc.frequency.linearRampToValueAtTime(frequency, t + start + 0.06);
+      filter.type = 'lowpass';
+      filter.frequency.value = 1400;
+      gain.gain.setValueAtTime(0, t + start);
+      gain.gain.linearRampToValueAtTime(0.16, t + start + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + start + length);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(master);
+      osc.start(t + start);
+      osc.stop(t + start + length + 0.05);
+    });
+  };
+
   const fanfare = () => [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(f, i * 0.13, 0.7, 'triangle', 0.3));
 
   function setMuted(value) {
@@ -204,5 +228,5 @@ export function createAudio() {
     if (master) master.gain.value = muted ? 0 : 0.5;
   }
 
-  return { unlock, startMusic, resume, setTempo, bell: rideBell, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
+  return { unlock, startMusic, resume, setTempo, bell: rideBell, toot, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
 }
