@@ -196,6 +196,52 @@ export function createAudio() {
     osc.stop(t + 0.8);
   };
 
+  // A sliding tone: the base of the jump, bounce and roar sounds.
+  function sweep(from, to, length, type = 'sine', volume = 0.2) {
+    if (!context) return;
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+    const t = context.currentTime;
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, t);
+    osc.frequency.exponentialRampToValueAtTime(to, t + length);
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(volume, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+    osc.connect(gain);
+    gain.connect(master);
+    osc.start(t);
+    osc.stop(t + length + 0.05);
+  }
+  const jump = (second = false) => sweep(second ? 520 : 360, second ? 1040 : 720, 0.16, 'triangle', 0.18);
+  const land = () => sweep(140, 70, 0.09, 'sine', 0.2);
+  const boing = () => {
+    sweep(180, 620, 0.28, 'sine', 0.24);
+    sweep(360, 1240, 0.28, 'triangle', 0.08);
+  };
+  // Coins ring a little higher each time while she keeps collecting.
+  let coinStep = 0;
+  let coinLast = 0;
+  const coin = () => {
+    if (!context) return;
+    coinStep = context.currentTime - coinLast < 1.1 ? Math.min(coinStep + 1, 9) : 0;
+    coinLast = context.currentTime;
+    const f = 1175 * 2 ** (coinStep / 12);
+    tone(f, 0, 0.09, 'square', 0.05);
+    tone(f * 1.5, 0.05, 0.22, 'triangle', 0.12);
+  };
+  const smash = () => {
+    crackle(0, 0.25, 0.16);
+    sweep(220, 90, 0.14, 'triangle', 0.2);
+  };
+  // A friendly dinosaur roar: more "rawr" than scary.
+  const roar = () => {
+    sweep(170, 260, 0.18, 'sawtooth', 0.12);
+    setTimeout(() => sweep(260, 120, 0.5, 'sawtooth', 0.14), 150);
+    crackle(0.1, 0.5, 0.05);
+  };
+  const stomp = () => sweep(90, 45, 0.12, 'sine', 0.22);
+
   // The click of a coaster chain pulling the train uphill.
   const clack = () => {
     tone(1900, 0, 0.03, 'square', 0.035);
@@ -234,5 +280,5 @@ export function createAudio() {
     if (master) master.gain.value = muted ? 0 : 0.5;
   }
 
-  return { unlock, startMusic, resume, setTempo, bell: rideBell, toot, clack, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
+  return { unlock, startMusic, resume, setTempo, bell: rideBell, toot, clack, jump, land, boing, coin, smash, roar, stomp, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
 }

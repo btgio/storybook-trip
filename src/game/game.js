@@ -7,10 +7,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createAudio } from './audio.js';
 import { CART_STOP, COUSIN_SPOT, TREATS, buildCart, makeTreatPopup } from './cart.js';
+import { createCoins } from './coins.js';
+import { createDino } from './dino.js';
 import { adjustFace, faceStore, pickPhoto } from './faces.js';
 import { glowUniforms, makeGlow, makeSparkles } from './glow.js';
 import { createInput } from './input.js';
 import { LOOKS, makePerson } from './people.js';
+import { buildPlayground } from './playground.js';
 import { createCarousel } from './rides/carousel.js';
 import { createFlyers } from './rides/flyers.js';
 import { createKiddie } from './rides/kiddie.js';
@@ -28,13 +31,14 @@ const FAMILY = [
   { id: 'naenae', name: 'Nae Nae', file: 'naenae.glb', height: 0.9, color: '#f58fc0' },
 ];
 // Twelve Star Keys, spread over every land so there is a reason to explore.
+// Each is [x, z] or [x, z, height]: some sit on top of things and take a climb or a bounce to reach.
 const KEY_SPOTS = [
-  [0, 20], [5.6, -4], [-7, -26], // Main Street and the hub
-  [-52, -1], [-40, -12], // Adventureland
-  [-82, -40], [-70, -22], // Frontierland
-  [-44, -57], // Liberty Square
-  [-9, -108], [44, -110], [36, -86], // Fantasyland
-  [58, -20], // Tomorrowland
+  [0, 20], [-21.8, -25.4, 4.2], [14.5, -31, 8.2], // Main Street and the hub
+  [-52, -1], [-42.6, 3.4, 4.1], // Adventureland
+  [-82, -40], [-60, -34, 8.2], // Frontierland
+  [-35.6, -61.4, 3.3], // Liberty Square
+  [-12, -88, 8.2], [44, -110], [21.6, -81.2, 5.1], // Fantasyland
+  [48.5, -41.5, 8.2], // Tomorrowland
 ];
 // Family who stand in the park instead of following: the grandparents wave
 // by the entrance and Cousin runs the treat cart on the hub.
@@ -138,24 +142,39 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     person.heading = Math.PI;
   });
   const trail = [];
-  for (let i = 0; i < 60; i += 1) trail.push({ x: start.x, z: start.z + i * 0.2 });
+  for (let i = 0; i < 60; i += 1) trail.push({ x: start.x, z: start.z + i * 0.2, y: 0 });
+
+  // ---- things to jump on and collect, and the T-Rex ----
+  onProgress('Scattering coins…');
+  const play = buildPlayground(scene, world);
+  const coins = createCoins(scene, play.coinSpots);
+  let coinTotal = Number(localStorage.getItem('omft.coins') || 0);
+  const dino = await createDino(scene, loader, MODELS);
+  const dinoBlock = { x: 0, z: 0, r: 0 }; // keeps walkers from passing through her while she waits
+  if (dino) {
+    Object.assign(dinoBlock, { x: dino.root.position.x, z: dino.root.position.z, r: 1.9 });
+    world.colliders.push(dinoBlock);
+  }
+  const rider = { on: false };
+  // Jumping: feet height, upward speed, and what makes a jump feel fair.
+  const air = { y: 0, vy: 0, grounded: true, coyote: 0, jumps: 0, buffer: 0, squash: 0 };
 
   // ---- Star Keys ----
   const found = new Set(JSON.parse(localStorage.getItem('omft.keys') || '[]'));
   const keyGeo = starGeometry();
   const keyMat = new THREE.MeshPhongMaterial({ color: '#ffd24a', emissive: '#f2a81d', emissiveIntensity: 0.6, shininess: 90, specular: '#fff6c9' });
   const keyGlow = makeGlow(KEY_SPOTS.length, { twinkle: 0.4, speed: 3, strength: 0.5 });
-  const keys = KEY_SPOTS.map(([x, z], index) => {
+  const keys = KEY_SPOTS.map(([x, z, y = 1.15], index) => {
     const mesh = new THREE.Mesh(keyGeo, keyMat);
-    mesh.position.set(x, 1.15, z);
+    mesh.position.set(x, y, z);
     mesh.castShadow = true;
     mesh.visible = !found.has(index);
     scene.add(mesh);
-    keyGlow.position.setXYZ(index, x, 1.15, z);
+    keyGlow.position.setXYZ(index, x, y, z);
     keyGlow.color.setXYZ(index, 1, 0.8, 0.3);
     keyGlow.size.setX(index, mesh.visible ? 3.2 : 0);
     keyGlow.phase.setX(index, index * 0.21);
-    return { index, mesh, x, z, pop: 0, sparkle: 0 };
+    return { index, mesh, x, y, z, pop: 0, sparkle: 0 };
   });
   scene.add(keyGlow.points);
 
@@ -221,7 +240,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   hud.className = 'hud hidden';
   hud.innerHTML = `
     <div class="pill keys"><span class="star">★</span><span class="count"></span></div>
+    <div class="pill coins"><span class="coin"></span><span class="n"></span></div>
     <div class="pill stamps"><span class="ticket">🎟</span><span class="rides"></span></div>
+    <button class="jump" aria-label="Jump"><span>⬆</span></button>
     <button class="board"></button>
     <div class="score"></div>
     <div class="buttons">
@@ -254,6 +275,19 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   };
   const scoreEl = hud.querySelector('.score');
   const riding = { ride: null, since: 0, near: null, tap: false, shown: '' };
+  const coinEl = hud.querySelector('.coins .n');
+  const showCoins = () => {
+    coinEl.textContent = String(coinTotal);
+  };
+  const addCoins = (n) => {
+    coinTotal += n;
+    localStorage.setItem('omft.coins', String(coinTotal));
+    showCoins();
+    hud.querySelector('.coins').classList.remove('pop');
+    void coinEl.offsetWidth;
+    hud.querySelector('.coins').classList.add('pop');
+  };
+  showCoins();
   showStamps();
   showCount();
   showMute();
@@ -313,8 +347,17 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       hero.cheer();
       return;
     }
-    wandReady = time + 0.7;
     const hp = hero.root.position;
+    if (rider.on) {
+      // On the T-Rex the wand is her roar, which bursts every crate nearby.
+      wandReady = time + 1.2;
+      dino.roar();
+      audio.roar();
+      burst(hp.x, 3.4, hp.z, 30, { speed: 6, size: 0.4, span: 0.8 });
+      smashNear(hp.x, hp.z, 7.5);
+      return;
+    }
+    wandReady = time + 0.7;
     hero.cheer();
     audio.sparkle();
     burst(hp.x, hero.height * 0.9, hp.z, 46, { speed: 4.2, size: 0.42, span: 1.2, up: 2.4 });
@@ -392,8 +435,10 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   // ---- getting on and off rides ----
   const rideContext = { people, hero, audio, burst, move: { x: 0, y: 0 }, tap: false };
   function startRide(ride) {
-    if (mode.name !== 'play' || riding.ride) return;
+    if (mode.name !== 'play' || riding.ride || rider.on) return;
     audio.unlock();
+    Object.assign(air, { y: 0, vy: 0, grounded: true, jumps: 0 });
+    hero.stretch(0);
     riding.ride = ride;
     riding.since = time;
     mode.name = 'ride';
@@ -463,9 +508,75 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     ...rides.map((ride) => ({ x: ride.gate.x, z: ride.gate.z, reach: 3, label: `${ride.icon} Ride!`, go: () => startRide(ride) })),
     { x: CART_STOP.x, z: CART_STOP.z, reach: 3, label: '🍦 Get a treat!', go: getTreat, ready: () => time >= treatReady },
   ];
+  // ---- the T-Rex: hop on, hop off ----
+  function smashNear(x, z, reach) {
+    let broke = 0;
+    for (const crate of play.crates) {
+      if (!crate.gone && Math.hypot(crate.x - x, crate.z - z) < reach && play.smash(crate)) {
+        broke += 1;
+        burst(crate.x, 1, crate.z, 22, { speed: 4, size: 0.34, span: 0.9 });
+      }
+    }
+    if (broke) {
+      audio.smash();
+      addCoins(broke * 5);
+    }
+    return broke;
+  }
+  function mountDino() {
+    if (!dino || rider.on || mode.name !== 'play') return;
+    audio.unlock();
+    rider.on = true;
+    dinoBlock.r = 0;
+    hero.root.position.x = dino.root.position.x;
+    hero.root.position.z = dino.root.position.z;
+    hero.heading = dino.root.rotation.y;
+    hero.sit(true);
+    air.y = 0;
+    air.vy = 0;
+    air.grounded = true;
+    audio.roar();
+    dino.roar();
+    burst(hero.root.position.x, 3, hero.root.position.z, 40, { speed: 5, size: 0.4, span: 1 });
+    toast('🦖 You are riding the T-Rex! Jump to stomp. Tap the wand to ROAR!', 6);
+    riding.near = null;
+  }
+  function hopOff() {
+    if (!rider.on) return;
+    rider.on = false;
+    hero.sit(false);
+    // She stays where she is left, and the hero steps down beside her.
+    const hp = hero.root.position;
+    Object.assign(dinoBlock, { x: hp.x, z: hp.z, r: 1.9 });
+    dinoStop.x = hp.x - Math.cos(hero.heading) * 3.2;
+    dinoStop.z = hp.z + Math.sin(hero.heading) * 3.2;
+    hp.x = dinoStop.x;
+    hp.z = dinoStop.z;
+    air.y = 0;
+    air.vy = 0;
+    air.grounded = true;
+    hopOffUntil = time + 1.5;
+    riding.near = null;
+    boardEl.classList.remove('show');
+  }
+  let hopOffUntil = 0;
+  const dinoStop = { x: 0, z: 0, reach: 3.6, label: '🦖 Ride the T-Rex!', go: mountDino, ready: () => !rider.on && time > hopOffUntil };
+  if (dino) {
+    dinoStop.x = dino.root.position.x + Math.sin(dino.root.rotation.y) * 3.4;
+    dinoStop.z = dino.root.position.z + Math.cos(dino.root.rotation.y) * 3.4;
+    stops.push(dinoStop);
+  }
+  const offStop = { label: '⬇️ Hop off', go: hopOff };
   boardEl.addEventListener('click', () => {
     if (riding.near) riding.near.go();
   });
+  const jumpEl = hud.querySelector('.jump');
+  jumpEl.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    audio.unlock();
+    input.pressJump();
+  });
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave']) jumpEl.addEventListener(type, () => input.releaseJump());
 
   // ---- input ----
   const input = createInput(canvas, ui);
@@ -515,8 +626,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   let greeted = false;
   let trailTimer = 0;
 
-  function pushOut(position, radius) {
+  function pushOut(position, radius, feet = 0) {
     for (const c of world.colliders) {
+      if (c.gone || (c.top !== undefined && feet >= c.top - 0.4)) continue; // high enough to stand on it
       const dx = position.x - c.x;
       const dz = position.z - c.z;
       const d = Math.hypot(dx, dz);
@@ -534,27 +646,28 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     time += dt;
     const playing = mode.name === 'play';
     const pressed = input.read();
-    const move = playing ? pressed : { x: 0, y: 0, action: false, gamepad: pressed.gamepad };
-    if (mode.name === 'title' && pressed.gamepad && pressed.action) startPlaying();
+    const move = playing ? pressed : { x: 0, y: 0, action: false, jump: false, jumpHeld: false, gamepad: pressed.gamepad };
+    if (mode.name === 'title' && pressed.gamepad && (pressed.action || pressed.jump)) startPlaying();
+    const pace = rider.on ? 7.8 : WALK_SPEED;
     const strength = Math.min(1, Math.hypot(move.x, move.y));
     const forward = { x: Math.sin(view.yaw), z: Math.cos(view.yaw) };
     const right = { x: -Math.cos(view.yaw), z: Math.sin(view.yaw) };
-    const vx = (right.x * move.x + forward.x * move.y) * WALK_SPEED;
-    const vz = (right.z * move.x + forward.z * move.y) * WALK_SPEED;
+    const vx = (right.x * move.x + forward.x * move.y) * pace;
+    const vz = (right.z * move.x + forward.z * move.y) * pace;
     const speed = Math.hypot(vx, vz);
 
     const hp = hero.root.position;
     if (strength > 0.08) {
       hp.x += vx * dt;
       hp.z += vz * dt;
-      pushOut(hp, 0.45);
-      hero.heading = turnToward(hero.heading, Math.atan2(vx, vz), dt * 12);
+      pushOut(hp, rider.on ? 1.5 : 0.45, air.y);
+      hero.heading = turnToward(hero.heading, Math.atan2(vx, vz), dt * (rider.on ? 6 : 12));
       // Pushing sideways swings the camera round, so she can steer anywhere.
       // Walking toward the camera does not turn it, so her face stays in view.
       view.yaw -= move.x * 1.25 * dt;
       const last = trail[0];
       if (Math.hypot(hp.x - last.x, hp.z - last.z) > 0.2) {
-        trail.unshift({ x: hp.x, z: hp.z });
+        trail.unshift({ x: hp.x, z: hp.z, y: air.y });
         trail.length = Math.min(trail.length, 80);
       }
       // A little trail of sparkles follows her feet.
@@ -571,8 +684,92 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         });
       }
     }
+    // ---- jumping, landing, bouncing ----
+    if (playing) {
+      air.buffer = move.jump ? 0.14 : Math.max(0, air.buffer - dt);
+      const before = air.y;
+      if (air.grounded) {
+        const ground = play.groundAt(hp.x, hp.z, air.y);
+        if (ground < air.y - 0.05) {
+          air.grounded = false; // walked off an edge: a moment's grace to still jump
+          air.coyote = 0.12;
+        } else {
+          air.y = ground;
+        }
+      }
+      if (air.buffer > 0 && (air.grounded || air.coyote > 0 || (air.jumps < 2 && !rider.on))) {
+        const second = !(air.grounded || air.coyote > 0);
+        air.vy = rider.on ? 13.5 : second ? 9.2 : 10.2;
+        air.jumps = second ? 2 : 1;
+        air.grounded = false;
+        air.coyote = 0;
+        air.buffer = 0;
+        audio.jump(second);
+        if (second) burst(hp.x, air.y + 0.4, hp.z, 10, { speed: 2, size: 0.26, span: 0.5, up: 0 });
+      }
+      if (!air.grounded) {
+        air.coyote = Math.max(0, air.coyote - dt);
+        // Letting go of the button early makes a shorter hop.
+        air.vy -= (air.vy > 0 && !move.jumpHeld ? 62 : 30) * dt;
+        air.y += air.vy * dt;
+        const ground = play.groundAt(hp.x, hp.z, before);
+        if (air.vy <= 0 && air.y <= ground) {
+          air.y = ground;
+          const on = play.under(hp.x, hp.z, ground);
+          if (on && on.bounce) {
+            air.vy = on.bounce * (rider.on ? 0.85 : 1);
+            air.jumps = 1;
+            on.squash = 1;
+            audio.boing();
+          } else if (on && on.crate) {
+            air.vy = 7; // a little hop off the broken crate
+            air.jumps = 1;
+            smashNear(on.x, on.z, 0.5);
+          } else {
+            air.vy = 0;
+            air.grounded = true;
+            air.jumps = 0;
+            air.squash = 1;
+            if (rider.on) {
+              audio.stomp();
+              smashNear(hp.x, hp.z, 3.2);
+              burst(hp.x, 0.3, hp.z, 16, { speed: 3.5, size: 0.3, span: 0.6, up: 0.5 });
+            } else {
+              audio.land();
+            }
+          }
+        }
+      }
+      air.squash = Math.max(0, air.squash - dt * 5);
+      // Stretch on the way up, squash on landing.
+      hero.stretch(air.grounded ? -Math.sin(air.squash * Math.PI) * 0.16 : Math.max(-0.1, Math.min(0.16, air.vy * 0.012)));
+    }
     hero.root.rotation.y = hero.heading;
-    hero.update(dt, strength > 0.08 ? speed : 0, camera);
+    hero.root.position.y = air.y;
+    if (dino) {
+      if (rider.on) {
+        dino.root.position.set(hp.x, air.y, hp.z);
+        dino.root.rotation.y = hero.heading;
+        if (dino.update(dt, strength > 0.08 ? speed : 0, !air.grounded)) {
+          audio.stomp();
+          smashNear(hp.x, hp.z, 2.4);
+        }
+        hero.root.position.y = dino.seat().y - 0.42 * (hero.height / 2.2);
+      } else {
+        dino.update(dt, 0, false);
+      }
+    }
+    hero.update(dt, strength > 0.08 && !rider.on ? speed : 0, camera);
+
+    // Coins
+    if (playing) {
+      coins.update(time, hp.x, air.y, hp.z, rider.on ? 2.6 : 1.2, (coin) => {
+        addCoins(1);
+        audio.coin();
+        sparkles.emit(coin.x, coin.y, coin.z, { vy: 2.5, color: SPARK_TONES[1], span: 0.5, size: 0.4, drag: 1, gravity: 2 });
+      });
+    }
+    play.update(dt);
 
     // The others follow in a line along her trail (not while on a ride).
     for (let i = 1; i < people.length && !riding.ride; i += 1) {
@@ -586,12 +783,13 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       const gap = Math.hypot(dx, dz);
       let followerSpeed = 0;
       if (gap > 0.25) {
-        followerSpeed = Math.min(WALK_SPEED * 1.25, gap * 4);
+        followerSpeed = Math.min(pace * 1.25, gap * 4);
         fp.x += (dx / gap) * followerSpeed * dt;
         fp.z += (dz / gap) * followerSpeed * dt;
         follower.heading = turnToward(follower.heading, Math.atan2(dx, dz), dt * 10);
       }
       follower.root.rotation.y = follower.heading;
+      fp.y += ((spot.y || 0) - fp.y) * Math.min(1, dt * 14); // they hop where she hopped
       follower.update(dt, followerSpeed, camera);
     }
 
@@ -603,9 +801,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       rideContext.move.x = pressed.x;
       rideContext.move.y = pressed.y;
       rideContext.time = time;
-      rideContext.tap = riding.tap || pressed.action;
+      rideContext.tap = riding.tap || pressed.action || pressed.jump;
       riding.tap = false;
-      if (rideContext.tap && pressed.action) hero.cheer();
+      if (rideContext.tap && (pressed.action || pressed.jump)) hero.cheer();
       ride.update(dt, t, rideContext);
       const shown = ride.score();
       if (shown !== riding.shown) {
@@ -618,10 +816,13 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       for (let i = 1; i < people.length; i += 1) people[i].update(dt, 0, camera);
       if (t >= ride.seconds || (ride.finished && ride.finished())) finishRide();
     } else if (playing) {
-      const near = stops.find((stop) => Math.hypot(hp.x - stop.x, hp.z - stop.z) < stop.reach && (!stop.ready || stop.ready())) || null;
+      const near = rider.on
+        ? offStop
+        : stops.find((stop) => Math.hypot(hp.x - stop.x, hp.z - stop.z) < stop.reach && (!stop.ready || stop.ready())) || null;
       if (near !== riding.near) {
         riding.near = near;
         boardEl.classList.toggle('show', Boolean(near));
+        boardEl.classList.toggle('small', near === offStop);
         if (near) boardEl.textContent = near.label;
       }
       if (near && move.action) near.go();
@@ -646,11 +847,11 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     for (const key of keys) {
       if (!key.mesh.visible) continue;
       key.mesh.rotation.y = time * 2 + key.index;
-      key.mesh.position.y = 1.15 + Math.sin(time * 2.4 + key.index) * 0.14;
+      key.mesh.position.y = key.y + Math.sin(time * 2.4 + key.index) * 0.14;
       key.sparkle -= dt;
       if (key.sparkle <= 0) {
         key.sparkle = 0.35 + Math.random() * 0.4;
-        sparkles.emit(key.x + (Math.random() - 0.5) * 0.9, 0.7 + Math.random() * 1.1, key.z + (Math.random() - 0.5) * 0.9, {
+        sparkles.emit(key.x + (Math.random() - 0.5) * 0.9, key.y - 0.45 + Math.random() * 1.1, key.z + (Math.random() - 0.5) * 0.9, {
           vy: 0.5, color: SPARK_TONES[1], span: 0.9, size: 0.2, drag: 0.5, gravity: -0.2,
         });
       }
@@ -659,7 +860,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         key.mesh.scale.setScalar(1 + key.pop * 1.6);
         key.mesh.position.y += key.pop * 1.4;
         if (key.pop >= 1) key.mesh.visible = false;
-      } else if (playing && Math.hypot(hp.x - key.x, hp.z - key.z) < 1.5) {
+      } else if (playing && Math.hypot(hp.x - key.x, hp.z - key.z) < (rider.on ? 2.8 : 1.5) && Math.abs(air.y + 1 - key.y) < (rider.on ? 4.5 : 1.9)) {
         key.pop = 0.001;
         found.add(key.index);
         localStorage.setItem('omft.keys', JSON.stringify([...found]));
@@ -667,7 +868,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         showCount();
         keyGlow.size.setX(key.index, 0);
         keyGlow.size.needsUpdate = true;
-        burst(key.x, 1.3, key.z, 40, { speed: 4.5, size: 0.4, span: 1.1 });
+        burst(key.x, key.y + 0.15, key.z, 40, { speed: 4.5, size: 0.4, span: 1.1 });
         people.forEach((person) => person.cheer());
         if (found.size === keys.length) {
           audio.fanfare();
@@ -714,7 +915,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
 
     if (playing && !greeted && time - mode.since > 0.8) {
       greeted = true;
-      toast(move.gamepad ? 'Use the stick to walk. Find the Star Keys and the rides!' : 'Touch and drag to walk. Find the Star Keys and the rides!', 6);
+      toast(move.gamepad ? 'Stick to run, button to jump. Jump again in the air to go higher!' : 'Drag to run. Tap ⬆ to jump, and again in the air to go higher!', 7);
     }
 
     world.update(time, dt);
@@ -722,15 +923,17 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     // ---- camera ----
     // Play: behind and above her, looking ahead and a little up so the castle shows.
     // If a building would be in the way, the camera moves in closer and a little higher.
+    view.distance += ((rider.on ? 15 : 10.5) - view.distance) * Math.min(1, dt * 3);
+    view.height += ((rider.on ? 7.4 : 4.9) - view.height) * Math.min(1, dt * 3);
     let reach = view.distance;
     for (; reach > 3.5; reach -= 0.5) {
       const cx = hp.x - forward.x * reach;
       const cz = hp.z - forward.z * reach;
-      if (!world.colliders.some((c) => c.r >= 2.5 && Math.hypot(cx - c.x, cz - c.z) < c.r + 0.8)) break;
+      if (!world.colliders.some((c) => c.r >= 2.5 && c.top === undefined && Math.hypot(cx - c.x, cz - c.z) < c.r + 0.8)) break;
     }
     view.reach += (reach - view.reach) * Math.min(1, dt * 5);
-    wantPosition.set(hp.x - forward.x * view.reach, view.height + (view.distance - view.reach) * 0.3, hp.z - forward.z * view.reach);
-    wantLook.set(hp.x + forward.x * 4, 2.5, hp.z + forward.z * 4);
+    wantPosition.set(hp.x - forward.x * view.reach, view.height + (view.distance - view.reach) * 0.3 + air.y * 0.55, hp.z - forward.z * view.reach);
+    wantLook.set(hp.x + forward.x * 4, 2.5 + air.y * 0.7 + (rider.on ? 1.5 : 0), hp.z + forward.z * 4);
     if (debug.shot) {
       camera.position.fromArray(debug.shot.from);
       look.fromArray(debug.shot.to);
@@ -792,7 +995,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     isPlaying: () => mode.name !== 'title',
     // for tests
     debug: Object.assign(debug, {
-      hero, keys, found, view, people, others, renderer, world, mode, scene, getTreat,
+      hero, keys, found, view, people, others, renderer, world, mode, scene, getTreat, air, play, dino, rider, mountDino, hopOff,
       start: startPlaying,
       setNight: (value) => {
         sky.target = value;

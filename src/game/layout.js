@@ -54,6 +54,38 @@ export function onPath(x, z, margin = 0) {
   return false;
 }
 
+// ---- things to jump on (built by playground.js; listed here so trees keep clear of them) ----
+// Drums to climb: [x, z, height, radius]. Each step is an easy jump.
+export const DRUMS = [
+  // West of the hub: a staircase to a Star Key
+  [-15.5, -25, 0.9, 1.5], [-18.6, -24.4, 1.8, 1.5], [-21.8, -25.4, 2.7, 1.6],
+  // Adventureland: stumps by the bazaar
+  [-37.5, 3.2, 0.9, 1.3], [-40, 4.6, 1.8, 1.3], [-42.6, 3.4, 2.6, 1.4],
+  // Liberty Square: a little podium
+  [-33, -60, 0.9, 1.4], [-35.6, -61.4, 1.8, 1.4],
+  // Fantasyland: a spiral near the stage
+  [14, -84, 0.9, 1.4], [16.8, -85.2, 1.8, 1.4], [19.4, -83.6, 2.7, 1.4], [21.6, -81.2, 3.6, 1.5],
+];
+
+// Mushrooms that bounce: [x, z].
+export const MUSHROOMS = [
+  [14.5, -31], // east of the hub, under a Star Key
+  [-12, -88], // Fantasyland
+  [44, -38], [48.5, -41.5], // Tomorrowland, one after another
+  [-60, -34], // on the way into Frontierland
+  [5.5, 49], // right by the start, to try jumping
+];
+
+// Crates that burst into coins when landed on (or stomped by the T-Rex): [x, z].
+export const CRATES = [
+  [16, -16], [18.2, -17.4], [17, -19.6], [19.6, -15.2],
+  [-46, -16.5], [-48.2, -17.6], [-44.2, -18.4],
+  [-88, -36], [-90.4, -37.4], [-87.2, -38.8], [-91, -34.6], [-85.6, -35.2], [-89.4, -40.2],
+  [-84, -52], [-86.4, -53.4], [-82.2, -54.6],
+  [-9, 48], [-11.4, 49.2],
+  [30, -100], [32.2, -101.6],
+];
+
 // Ground kept clear for rides that stand beside a path rather than in a clearing: [x, z, radius].
 export const RIDE_PADS = [
   [50.5, -80, 10.5], // Spinning Teacups
@@ -66,6 +98,7 @@ export function onWalkway(x, z, margin = 0) {
   if (Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + margin) return true;
   for (const land of Object.values(LANDS)) if (Math.hypot(x - land.x, z - land.z) < land.r + margin) return true;
   for (const [px, pz, r] of RIDE_PADS) if (Math.hypot(x - px, z - pz) < r + margin) return true;
+  for (const list of [DRUMS, MUSHROOMS, CRATES]) for (const [px, pz] of list) if (Math.hypot(x - px, z - pz) < 2.6 + margin) return true;
   return onPath(x, z, margin);
 }
 

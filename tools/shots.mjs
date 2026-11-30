@@ -140,6 +140,52 @@ if (want('lands')) {
   await snap('land-adventure-night', 1500);
   await night(0);
 }
+if (want('jump')) {
+  await shot(null, null);
+  await page.evaluate(() => { const g = window.__game.debug; g.hero.root.position.set(-12.6, 0, -25); g.view.yaw = -Math.PI / 2; g.speed = 3; });
+  await snap('jump-start', 2500);
+  // Drop onto each drum of the staircase in turn: she should come to rest on its top.
+  for (const [x, z, expect] of [[-15.5, -25, 0.9], [-18.6, -24.4, 1.8], [-21.8, -25.4, 2.7]]) {
+    await page.evaluate(([px, pz]) => { const g = window.__game.debug; g.hero.root.position.set(px, 0, pz); Object.assign(g.air, { y: 5, vy: 0, grounded: false }); }, [x, z]);
+    await page.waitForTimeout(2500);
+    console.log('drum', expect, '->', await page.evaluate(() => +window.__game.debug.air.y.toFixed(2)));
+  }
+  await page.keyboard.press('Space');
+  await snap('jump-top', 350);
+  console.log('on the top drum:', await page.evaluate(() => { const g = window.__game.debug; return JSON.stringify({ found: g.found.size, coins: localStorage.getItem('omft.coins') }); }));
+  // Land on a crate: it should burst.
+  await page.evaluate(() => { const g = window.__game.debug; g.hero.root.position.set(16, 0, -16); Object.assign(g.air, { y: 4, vy: 0, grounded: false }); });
+  await page.waitForTimeout(2500);
+  console.log('crates broken:', await page.evaluate(() => window.__game.debug.play.crates.filter((c) => c.gone).length), 'coins', await page.evaluate(() => localStorage.getItem('omft.coins')));
+  // Bounce on the mushroom east of the hub.
+  await page.evaluate(() => { const g = window.__game.debug; g.hero.root.position.set(14.5, 0, -31); g.air.y = 4; g.air.grounded = false; g.air.vy = 0; });
+  await snap('bounce', 1800);
+  console.log('after bounce:', await page.evaluate(() => { const g = window.__game.debug; return JSON.stringify({ y: +g.air.y.toFixed(2), found: g.found.size, coins: localStorage.getItem('omft.coins') }); }));
+  await page.evaluate(() => { window.__game.debug.speed = 1; });
+}
+if (want('dino')) {
+  await shot(null, null);
+  await page.evaluate(() => { const g = window.__game.debug; g.hero.root.position.set(-66.5, 0, -38.5); g.view.yaw = -1.9; g.air.y = 0; g.air.grounded = true; });
+  await snap('dino-meet', 3000);
+  await page.click('.board', { force: true });
+  await snap('dino-on', 2500);
+  await page.evaluate(() => { window.__game.debug.speed = 3; });
+  await page.keyboard.down('ArrowUp');
+  await snap('dino-run', 4000);
+  await page.keyboard.press('Space');
+  await snap('dino-jump', 500);
+  await page.keyboard.up('ArrowUp');
+  await page.evaluate(() => window.__game.debug.wand());
+  await snap('dino-roar', 600);
+  await shot([-60, 3, -30], [-70, 2.4, -40]);
+  await page.evaluate(() => { const g = window.__game.debug; g.hero.root.position.set(-70, 0, -40); g.hero.heading = 0.8; });
+  await snap('dino-side', 1500);
+  await shot(null, null);
+  console.log('dino:', await page.evaluate(() => { const g = window.__game.debug; return JSON.stringify({ on: g.rider.on, pos: g.hero.root.position.toArray().map((v) => +v.toFixed(1)), coins: localStorage.getItem('omft.coins'), crates: g.play.crates.filter((c) => c.gone).length }); }));
+  await page.click('.board', { force: true });
+  await snap('dino-off', 1500);
+  await page.evaluate(() => { window.__game.debug.speed = 1; });
+}
 if (want('folks')) {
   await shot([0, 3.2, 30], [0, 1.6, 44]);
   await snap('folks', 2500);

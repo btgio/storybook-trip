@@ -284,6 +284,12 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
   const parentTurn = new THREE.Quaternion();
   const bonePlace = new THREE.Vector3();
 
+  // Stretch (positive) or squash (negative) for jumps and landings.
+  function stretch(amount) {
+    if (!isKit) return;
+    pivot.scale.set(1 - amount * 0.5, 1 + amount, 1 - amount * 0.5);
+  }
+
   // Sitting down for a ride, or standing up again.
   function sit(on) {
     state.sitting = on;
@@ -343,5 +349,5 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
     }
   }
 
-  return { id, root, height, setFace, setShade, update, cheer, sit, isModel, isKit };
+  return { id, root, height, setFace, setShade, update, cheer, sit, stretch, isModel, isKit };
 }

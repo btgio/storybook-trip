@@ -81,6 +81,11 @@ holds the lands, paths and the rides still to build.
 **D-019 Still objects are merged.** Everything that never moves is baked into a few meshes
 per patch of ground (`bake.js`) to keep the park fast on an iPad.
 
+**D-020 Depth before breadth.** The owner judged build 16 not engaging enough for a child
+who plays Super Mario Odyssey. New rides and parks are paused. The game now has jumping
+(with a second jump in the air), platforms, bounce mushrooms, crates that burst, coin
+trails and a rideable T-Rex, and the next work is rewards and deeper rides.
+
 ## Proposed
 
 (none)
