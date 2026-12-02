@@ -86,6 +86,14 @@ who plays Super Mario Odyssey. New rides and parks are paused. The game now has 
 (with a second jump in the air), platforms, bounce mushrooms, crates that burst, coin
 trails and a rideable T-Rex, and the next work is rewards and deeper rides.
 
+**D-021 Real models before homemade shapes.** Where a public-domain (CC0) model exists for
+something, the game uses it rather than shapes built in code: palms, the space port, the
+star ships, and a pirate ship in the lake. The lake is now shallow enough to wade in, the
+ship can be boarded from a stepped pier, and seven treasure chests give ten coins each
+(they refill each time the game is opened). Still homemade because no free model was
+found: the flying elephants, the teacups, the carousel horses, the coaster train and the
+rocket tower.
+
 ## Proposed
 
 (none)

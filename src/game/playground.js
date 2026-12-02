@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { mergeInside } from './bake.js';
-import { CRATES, DRUMS, LANDS, MUSHROOMS, PATHS, PLAZA, alongPath } from './layout.js';
+import { CRATES, DECKS, DRUMS, LAKE, LANDS, MUSHROOMS, PATHS, PIER, PLAZA, SHIP, alongPath, onShip } from './layout.js';
 
 const PASTELS = ['#f7b7d2', '#a9dcf5', '#ffe08a', '#b9e6c9', '#c9b8f2', '#ffc4a3'];
 
@@ -109,6 +109,28 @@ export function buildPlayground(scene, world) {
   });
   scene.add(crateMesh);
 
+  // ---- the pier and the pirate ship's decks ----
+  // The models are drawn by lands.js; these are the round patches she stands on.
+  const pierEnd = SHIP.x + 2.3 * SHIP.scale;
+  for (let x = PIER.from - 0.1; x > pierEnd; x -= 1.25) {
+    const piece = Math.min(PIER.tops.length - 1, Math.max(0, Math.floor((PIER.from + PIER.step / 2 - x) / PIER.step)));
+    platforms.push({ x, z: PIER.z, r: 1.5, top: PIER.tops[piece] });
+    if (piece >= 1) coinSpots.push([x, PIER.tops[piece] + 0.9, PIER.z]);
+  }
+  for (const [along, across, r, top] of DECKS) {
+    const spot = onShip(along, across);
+    platforms.push({ x: spot.x, z: spot.z, r: r * SHIP.scale, top: top * SHIP.scale });
+  }
+  for (const [along, across, top] of [[-1.6, -1.2, 1], [0, -1.5, 1], [1.6, -1.2, 1], [-1.6, 1.2, 1], [1.6, 1.2, 1], [-4, 0, 1.48], [-5.2, 0.9, 1.48], [-5.2, -0.9, 1.48], [-6.6, 0, 1.6]]) {
+    const spot = onShip(along, across);
+    coinSpots.push([spot.x, top * SHIP.scale + 0.9, spot.z]);
+  }
+  // Coins floating over the water, for wading out to.
+  for (let i = 0; i < 12; i += 1) {
+    const a = 2.2 + (i / 12) * 2.6;
+    coinSpots.push([LAKE.x + Math.cos(a) * (LAKE.r - 3.2), 0.75, LAKE.z + Math.sin(a) * (LAKE.r - 3.2)]);
+  }
+
   for (const p of platforms) world.colliders.push(p); // they block walking unless she is high enough to stand on them
 
   // ---- coin trails ----
@@ -139,7 +161,7 @@ export function buildPlayground(scene, world) {
     // The height of the ground under a point, for someone whose feet are at `y`.
     // A platform only counts if she is above it (or close enough to step up).
     groundAt(x, z, y) {
-      let ground = 0;
+      let ground = -world.depthAt(x, z); // the lake is shallow enough to wade in
       for (const p of platforms) {
         if (p.gone || p.top > y + 0.4 || p.top <= ground) continue;
         if (Math.hypot(x - p.x, z - p.z) < p.r) ground = p.top;

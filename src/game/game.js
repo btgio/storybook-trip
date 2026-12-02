@@ -21,6 +21,7 @@ import { createKiddie } from './rides/kiddie.js';
 import { createTeacups } from './rides/teacups.js';
 import { starGeometry } from './shapes.js';
 import { loadSlot } from './slots.js';
+import { SHIP, onShip } from './layout.js';
 import { clamp, lerp, smooth, turnToward } from './util.js';
 import { BOUNDS, CASTLE, PLAZA, buildWorld } from './world.js';
 
@@ -40,6 +41,7 @@ const KEY_SPOTS = [
   [-35.6, -61.4, 3.3], // Liberty Square
   [-12, -88, 8.2], [44, -110], [21.6, -81.2, 5.1], // Fantasyland
   [48.5, -41.5, 8.2], // Tomorrowland
+  [onShip(-6.6).x, onShip(-6.6).z, 1.6 * SHIP.scale + 1.3], // the bow of the pirate ship
 ];
 // Family who stand in the park instead of following: the grandparents wave
 // by the entrance and Cousin runs the treat cart on the hub.
@@ -49,6 +51,7 @@ const OTHERS = [
   { id: 'cousin', name: 'Cousin', height: 1.8, color: '#e8475c', x: COUSIN_SPOT.x, z: COUSIN_SPOT.z, yaw: COUSIN_SPOT.yaw },
 ];
 const WALK_SPEED = 4.8;
+const WATER_TONES = ['#ffffff', '#bfe9ff', '#7fd0f5'].map((tone) => new THREE.Color(tone));
 const SPARK_TONES = ['#ff5fa2', '#ffb300', '#35c4e8', '#b05cff', '#ff7a3d'].map((tone) => new THREE.Color(tone));
 const FIRE_TONES = ['#ff5a7a', '#ffd24a', '#6fd6ff', '#b98cff', '#7dffb0', '#ff9a4a', '#ffffff'].map((tone) => new THREE.Color(tone));
 
@@ -529,6 +532,50 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     }
     return broke;
   }
+  // A splash of water where she lands in the lake.
+  function splash(x, z, drops) {
+    audio.splash(true);
+    for (let i = 0; i < drops; i += 1) {
+      const a = Math.random() * Math.PI * 2;
+      const out = 1 + Math.random() * 2.4;
+      sparkles.emit(x + Math.cos(a) * 0.3, 0.15, z + Math.sin(a) * 0.3, {
+        vx: Math.cos(a) * out,
+        vy: 3 + Math.random() * 3.5,
+        vz: Math.sin(a) * out,
+        color: WATER_TONES[Math.floor(Math.random() * WATER_TONES.length)],
+        span: 0.6 + Math.random() * 0.3,
+        size: 0.24 + Math.random() * 0.16,
+        drag: 0.4,
+        gravity: 9,
+      });
+    }
+  }
+  // ---- treasure chests: reach one and it springs open in a fountain of coins ----
+  const CHEST_COINS = 10;
+  function openChest(chest) {
+    chest.done = true;
+    chest.pop = 1;
+    chest.closed.visible = false;
+    chest.open.visible = true;
+    audio.treasure();
+    addCoins(CHEST_COINS);
+    for (let i = 0; i < 26; i += 1) {
+      const a = Math.random() * Math.PI * 2;
+      const out = 0.6 + Math.random() * 2.2;
+      sparkles.emit(chest.x, chest.y + 1, chest.z, {
+        vx: Math.cos(a) * out,
+        vy: 4.5 + Math.random() * 4,
+        vz: Math.sin(a) * out,
+        color: SPARK_TONES[1],
+        span: 0.9 + Math.random() * 0.5,
+        size: 0.34 + Math.random() * 0.2,
+        drag: 0.3,
+        gravity: 9,
+      });
+    }
+    hero.cheer();
+    toast(`Treasure!  +${CHEST_COINS} coins`, 2.2);
+  }
   function mountDino() {
     if (!dino || rider.on || mode.name !== 'play') return;
     audio.unlock();
@@ -631,6 +678,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   const debug = { shot: null, speed: 1 }; // speed is for tests only
   let greeted = false;
   let trailTimer = 0;
+  const wade = { step: 0 };
+  let chestTimer = 0;
 
   function pushOut(position, radius, feet = 0) {
     for (const c of world.colliders) {
@@ -654,7 +703,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     const pressed = input.read();
     const move = playing ? pressed : { x: 0, y: 0, action: false, jump: false, jumpHeld: false, gamepad: pressed.gamepad };
     if (mode.name === 'title' && pressed.gamepad && (pressed.action || pressed.jump)) startPlaying();
-    const pace = rider.on ? 7.8 : WALK_SPEED;
+    const wet = air.grounded && air.y < -0.12; // wading in the lake
+    const pace = (rider.on ? 7.8 : WALK_SPEED) * (wet ? 0.8 : 1);
     const strength = Math.min(1, Math.hypot(move.x, move.y));
     const forward = { x: Math.sin(view.yaw), z: Math.cos(view.yaw) };
     const right = { x: -Math.cos(view.yaw), z: Math.sin(view.yaw) };
@@ -678,7 +728,27 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       }
       // A little trail of sparkles follows her feet.
       trailTimer -= dt;
-      if (trailTimer <= 0) {
+      if (trailTimer <= 0 && wet) {
+        // Wading: little splashes instead of sparkles.
+        trailTimer = 0.09;
+        for (let i = 0; i < 2; i += 1) {
+          sparkles.emit(hp.x + (Math.random() - 0.5) * 0.7, 0.12, hp.z + (Math.random() - 0.5) * 0.7, {
+            vx: (Math.random() - 0.5) * 1.6,
+            vy: 1.6 + Math.random() * 1.4,
+            vz: (Math.random() - 0.5) * 1.6,
+            color: WATER_TONES[Math.floor(Math.random() * WATER_TONES.length)],
+            span: 0.45 + Math.random() * 0.2,
+            size: 0.2 + Math.random() * 0.12,
+            drag: 0.5,
+            gravity: 7,
+          });
+        }
+        wade.step -= 1;
+        if (wade.step <= 0) {
+          wade.step = 4;
+          audio.splash(false);
+        }
+      } else if (trailTimer <= 0) {
         trailTimer = 0.07;
         sparkles.emit(hp.x + (Math.random() - 0.5) * 0.5, 0.15 + Math.random() * 0.5, hp.z + (Math.random() - 0.5) * 0.5, {
           vy: 0.7 + Math.random() * 0.6,
@@ -736,10 +806,15 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
             air.grounded = true;
             air.jumps = 0;
             air.squash = 1;
-            if (rider.on) {
+            if (rider.on && ground < -0.12) {
+              splash(hp.x, hp.z, 34);
+              audio.stomp();
+            } else if (rider.on) {
               audio.stomp();
               smashNear(hp.x, hp.z, 3.2);
               burst(hp.x, 0.3, hp.z, 16, { speed: 3.5, size: 0.3, span: 0.6, up: 0.5 });
+            } else if (ground < -0.12) {
+              splash(hp.x, hp.z, 18);
             } else {
               audio.land();
             }
@@ -776,6 +851,25 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       });
     }
     play.update(dt);
+    // Treasure chests
+    if (playing) {
+      chestTimer -= dt;
+      const glint = chestTimer <= 0;
+      if (glint) chestTimer = 0.28;
+      for (const chest of world.chests) {
+        if (chest.pop > 0) {
+          chest.pop = Math.max(0, chest.pop - dt * 2.2);
+          chest.open.scale.setScalar(1.35 * (1 + Math.sin(chest.pop * Math.PI) * 0.35));
+        }
+        if (chest.done) continue;
+        const gap = Math.hypot(hp.x - chest.x, hp.z - chest.z);
+        if (gap < (rider.on ? 3.2 : 1.9) && Math.abs(air.y - chest.y) < 1.7) openChest(chest);
+        else if (glint && gap < 40) {
+          // A glint now and then, so she spots it from across the square.
+          sparkles.emit(chest.x + (Math.random() - 0.5) * 1.2, chest.y + 1.1 + Math.random() * 0.8, chest.z + (Math.random() - 0.5) * 1.2, { vy: 0.9, color: SPARK_TONES[1], span: 0.9, size: 0.3, drag: 1, gravity: 0 });
+        }
+      }
+    }
 
     // The others follow in a line along her trail (not while on a ride).
     for (let i = 1; i < people.length && !riding.ride; i += 1) {

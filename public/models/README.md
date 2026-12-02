@@ -22,3 +22,4 @@ Notes:
 The `kit/` folder holds the park's buildings, trees, street furniture and the built-in family. They are
 from the KayKit packs by Kay Lousberg (www.kaylousberg.com), released as CC0 (public domain).
 The two character files were trimmed to the six animations the game uses.
+The `dino`, `pirate`, `space` and `rover` folders are from packs by Quaternius (quaternius.com), also CC0.

@@ -128,6 +128,9 @@ if (want('lands')) {
     fantasy: [[-26, 9, -76], [2, 2, -100]],
     circus: [[20, 7, -100], [44, 2, -116]],
     tomorrow: [[22, 6, -24], [56, 5, -26]],
+    tomorrow2: [[40, 9, -44], [58, 3, -16]],
+    tomorrow3: [[66, 7, -34], [50, 2, -14]],
+    adventure2: [[-40, 6, 8], [-56, 3, -8]],
   };
   for (const [name, [from, to]] of Object.entries(views)) {
     await shot(from, to);
@@ -145,12 +148,13 @@ if (want('looks')) {
   const views = {
     street: [[0, 3.4, 58], [0, 4.5, 20]],
     hub: [[3, 4.2, -6], [-2, 7, -40]],
-    adventure: [[-28, 5, -14], [-50, 2.5, -5]],
+    adventure: [[-33, 6, -9], [-52, 2.5, -5]],
     frontier: [[-58, 4, -34], [-78, 3, -45]],
     fantasy: [[-20, 6, -80], [2, 3, -100]],
-    tomorrow: [[24, 5, -22], [56, 5, -26]],
+    tomorrow: [[36, 6, -24.5], [58, 4, -25]],
+    port: [[47, 5, -33], [60, 3, -12]],
   };
-  views.lake = [[-47.5, 6, -64], [-64, 0, -76]];
+  views.lake = [[-44, 6, -67], [-64, 2, -77]];
   for (const [name, [from, to]] of Object.entries(views)) {
     // Shadows are only drawn near the hero, so stand her just out of frame.
     await page.evaluate(([f]) => { window.__game.debug.hero.root.position.set(f[0], 0, f[2] + 2); }, [from]);
@@ -164,6 +168,60 @@ if (want('looks')) {
   await snap(`${tag}-fantasy-night`, 1500);
   await night(0);
   await shot(null, null);
+}
+if (want('lagoon')) {
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  const stand = (x, z, y = 0) => g(([px, pz, py]) => { const d = window.__game.debug; d.hero.root.position.set(px, py, pz); Object.assign(d.air, { y: py, vy: 0, grounded: py === 0 }); }, [x, z, y]);
+  await stand(-44, -70);
+  await shot([-46, 8, -60], [-63, 3, -76]);
+  await snap('lagoon-ship', 2500);
+  await shot([-66, 9, -52], [-63, 3, -76]);
+  await snap('lagoon-bow');
+  await shot([-45, 3.2, -80.5], [-62, 2, -76]);
+  await snap('lagoon-pier');
+  await night(1);
+  await shot([-46, 8, -60], [-63, 3, -76]);
+  await snap('lagoon-night', 1800);
+  await night(0);
+  await shot(null, null);
+  // Walk west along the pier and onto the main deck without jumping.
+  await stand(-44.5, -76.65);
+  await g(() => { const d = window.__game.debug; d.view.yaw = -Math.PI / 2; d.speed = 3; });
+  await page.keyboard.down('ArrowUp');
+  for (let i = 0; i < 4; i += 1) {
+    await page.waitForTimeout(1500);
+    console.log('pier walk:', await g(() => { const d = window.__game.debug; return [d.hero.root.position.x, d.air.y, d.hero.root.position.z].map((v) => +v.toFixed(2)).join(', '); }));
+  }
+  await page.keyboard.up('ArrowUp');
+  await g(() => { window.__game.debug.speed = 1; });
+  await snap('lagoon-deck', 1500);
+  // Drop onto the stern by the chest, and onto the bow by the Star Key.
+  const before = await g(() => Number(localStorage.getItem('omft.coins') || 0));
+  await g(() => { const d = window.__game.debug; d.speed = 3; const c = d.world.chests[2]; d.hero.root.position.set(c.x + 0.9, 6, c.z + 1.2); Object.assign(d.air, { y: 6, vy: 0, grounded: false }); d.view.yaw = 0; });
+  await snap('lagoon-stern', 2600);
+  console.log('stern:', await g(() => { const d = window.__game.debug; return JSON.stringify({ y: +d.air.y.toFixed(2), chestOpen: d.world.chests[2].done, coins: localStorage.getItem('omft.coins') }); }), 'coins before', before);
+  await g(() => { const d = window.__game.debug; const k = d.keys[d.keys.length - 1]; d.hero.root.position.set(k.x, 7, k.z); Object.assign(d.air, { y: 7, vy: 0, grounded: false }); d.view.yaw = Math.PI; });
+  await snap('lagoon-key', 2600);
+  console.log('bow:', await g(() => { const d = window.__game.debug; return JSON.stringify({ y: +d.air.y.toFixed(2), keys: d.found.size }); }));
+  // Wade out from the west shore.
+  await stand(-79.5, -70);
+  await g(() => { const d = window.__game.debug; d.view.yaw = Math.PI / 2; d.speed = 2; });
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(2600);
+  await page.screenshot({ path: 'clips/shot-lagoon-wade.jpg', type: 'jpeg', quality: 88 });
+  console.log('wading:', await g(() => { const d = window.__game.debug; return [d.hero.root.position.x, d.air.y, d.hero.root.position.z].map((v) => +v.toFixed(2)).join(', '); }));
+  await page.waitForTimeout(3000);
+  console.log('at the hull:', await g(() => { const d = window.__game.debug; return [d.hero.root.position.x, d.air.y, d.hero.root.position.z].map((v) => +v.toFixed(2)).join(', '); }));
+  await page.keyboard.up('ArrowUp');
+  await g(() => { window.__game.debug.speed = 1; });
+  // Chests: none inside anything, all reachable.
+  console.log('chests in the way of something:', await g(() => { const d = window.__game.debug; return JSON.stringify(d.world.chests.flatMap((c) => d.world.colliders.filter((o) => o.top === undefined && Math.hypot(c.x - o.x, c.z - o.z) > 0.01 && Math.hypot(c.x - o.x, c.z - o.z) < o.r + 1.2).map((o) => [c.x, c.z, 'near', o.x, o.z, o.r]))); }));
+  await stand(8.5, 49.5);
+  await g(() => { window.__game.debug.view.yaw = 2.6; });
+  await snap('chest-closed', 1800);
+  await stand(10.2, 48);
+  await snap('chest-open', 700);
+  await stand(0, 44);
 }
 if (want('jump')) {
   await shot(null, null);

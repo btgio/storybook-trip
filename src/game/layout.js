@@ -89,6 +89,36 @@ export const CRATES = [
 // The lake between Liberty Square and Frontierland (the real park has its river here).
 export const LAKE = { x: -62, z: -74, r: 15 };
 
+// The pirate ship moored in the lake, and the pier out to it. The ship's own
+// measurements (before `scale`) run along its length: bow at -9, stern at +6.
+export const SHIP = { x: -64, z: -76, turn: Math.PI / 2, scale: 1.3 };
+// A point on the ship, from its own measurements to the park's.
+export function onShip(along, across = 0) {
+  const c = Math.cos(SHIP.turn);
+  const s = Math.sin(SHIP.turn);
+  return { x: SHIP.x + (along * c + across * s) * SHIP.scale, z: SHIP.z + (-along * s + across * c) * SHIP.scale };
+}
+// Its decks as round patches to stand on: [along, across, radius, height], in the ship's measurements.
+export const DECKS = [
+  [-8.3, 0, 1.0, 1.9], [-6.6, 0, 1.8, 1.6], [-4.7, 0, 2.2, 1.48], // the bow
+  [-1.2, 0, 2.35, 1.0], [1.3, 0, 2.35, 1.0], // the main deck
+  [4.65, 1.1, 1.5, 1.91], [4.65, -1.1, 1.5, 1.91], // the stern
+];
+// The pier steps up from the east shore to the main deck: each piece's height.
+export const PIER = { z: SHIP.z - 0.5 * SHIP.scale, from: -47.9, step: 2.5, tops: [0.4, 0.8, 1.2, 1.2, 1.2] };
+
+// Treasure chests that burst into coins when she reaches them: [x, z, height, turn].
+const stern = onShip(5.1, 0);
+export const CHESTS = [
+  [10.5, 46.5, 0, -2.2], // by the entrance, to show what chests do
+  [-47.5, 2.5, 0, 2.6], // Adventureland
+  [stern.x, stern.z, 1.91 * SHIP.scale, Math.PI / 2], // the ship's stern deck
+  [-79.5, -77, 0, 1.6], // the far shore of the lake
+  [-5, -111, 0, 0], // behind Fantasyland
+  [62.5, -13.5, 0, -2.4], // Tomorrowland, by the parked ship
+  [-75.5, -54.5, 0, 0.3], // Frontierland
+];
+
 // Ground kept clear for rides that stand beside a path rather than in a clearing: [x, z, radius].
 export const RIDE_PADS = [
   [50.5, -80, 10.5], // Spinning Teacups
@@ -102,7 +132,7 @@ export function onWalkway(x, z, margin = 0) {
   for (const land of Object.values(LANDS)) if (Math.hypot(x - land.x, z - land.z) < land.r + margin) return true;
   for (const [px, pz, r] of RIDE_PADS) if (Math.hypot(x - px, z - pz) < r + margin) return true;
   if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 2.5 + margin) return true;
-  for (const list of [DRUMS, MUSHROOMS, CRATES]) for (const [px, pz] of list) if (Math.hypot(x - px, z - pz) < 2.6 + margin) return true;
+  for (const list of [DRUMS, MUSHROOMS, CRATES, CHESTS]) for (const [px, pz] of list) if (Math.hypot(x - px, z - pz) < 2.6 + margin) return true;
   return onPath(x, z, margin);
 }
 

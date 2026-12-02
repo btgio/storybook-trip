@@ -234,6 +234,16 @@ export function createAudio() {
     crackle(0, 0.25, 0.16);
     sweep(220, 90, 0.14, 'triangle', 0.2);
   };
+  // Water: a soft splash for jumping in, and a quieter one for each wading step.
+  const splash = (big = true) => {
+    crackle(0, big ? 0.32 : 0.12, big ? 0.13 : 0.045);
+    if (big) sweep(520, 160, 0.2, 'sine', 0.1);
+  };
+  // A treasure chest opening: a rising run of bright notes.
+  const treasure = () => {
+    [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, i * 0.07, 0.3, 'triangle', 0.13));
+    tone(2637, 0.3, 0.6, 'sine', 0.1);
+  };
   // A friendly dinosaur roar: more "rawr" than scary.
   const roar = () => {
     sweep(170, 260, 0.18, 'sawtooth', 0.12);
@@ -280,5 +290,5 @@ export function createAudio() {
     if (master) master.gain.value = muted ? 0 : 0.5;
   }
 
-  return { unlock, startMusic, resume, setTempo, bell: rideBell, toot, clack, jump, land, boing, coin, smash, roar, stomp, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
+  return { unlock, startMusic, resume, setTempo, bell: rideBell, toot, clack, jump, land, boing, coin, smash, splash, treasure, roar, stomp, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
 }

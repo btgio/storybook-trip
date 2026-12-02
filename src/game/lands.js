@@ -4,12 +4,12 @@
 
 import * as THREE from 'three';
 import { mergeInside } from './bake.js';
-import { LANDS } from './layout.js';
+import { CHESTS, LAKE, LANDS, PIER, SHIP, onShip } from './layout.js';
 
 // tools = { scene, put, solid, random, gold, shared, bulbs, bulbTones,
-//           lampSpots, animated, lightString, balloonBunch }
+//           lampSpots, animated, lightString, balloonBunch, chests }
 export async function dressLands(tools) {
-  const { scene, put, solid, random, gold, shared, bulbs, bulbTones, lampSpots, animated, lightString, balloonBunch, batch } = tools;
+  const { scene, put, solid, random, gold, shared, bulbs, bulbTones, lampSpots, animated, lightString, balloonBunch, batch, chests } = tools;
 
   // Put a piece at an angle and distance from a land's middle, facing the middle.
   const around = async (land, name, angle, distance, scale, radius, { folder = 'hex', face = true, options } = {}) => {
@@ -39,48 +39,17 @@ export async function dressLands(tools) {
     lampSpots.push({ x, y: height + 0.15, z, size: 4.5 });
   };
 
+  // A palm tree of about this height, leaning whichever way it likes.
+  const palm = async (x, z, height) => {
+    const kind = random.pick([1, 2, 3]);
+    await put('pirate', `PalmTree_${kind}`, x, z, height / (kind === 1 ? 3.6 : 2.7), random() * 6.28);
+    solid(x, z, 0.4);
+  };
+
   // ---------------------------------------------------------------- Adventureland
   // Palms, a bazaar, a lookout tower and torches.
   {
     const land = LANDS.adventure;
-    const trunkMat = new THREE.MeshLambertMaterial({ color: '#b98a5a' });
-    const leafMat = new THREE.MeshLambertMaterial({ color: '#3fa34d', side: THREE.DoubleSide });
-    const leafGeo = new THREE.ConeGeometry(0.42, 3.2, 4, 1);
-    leafGeo.translate(0, 1.6, 0);
-    const palm = (x, z, height) => {
-      const tree = new THREE.Group();
-      const lean = random.range(-0.14, 0.14);
-      let px = 0;
-      for (let i = 0; i < 4; i += 1) {
-        const part = new THREE.Mesh(new THREE.CylinderGeometry(0.2 - i * 0.02, 0.26 - i * 0.02, height / 4 + 0.05, 7), trunkMat);
-        px += Math.sin(lean * i) * (height / 4);
-        part.position.set(px, (height / 4) * (i + 0.5), 0);
-        part.rotation.z = -lean * i;
-        part.castShadow = true;
-        tree.add(part);
-      }
-      for (let i = 0; i < 7; i += 1) {
-        const leaf = new THREE.Mesh(leafGeo, leafMat);
-        leaf.position.set(px, height, 0);
-        leaf.rotation.set(0, (i / 7) * Math.PI * 2, 1.15 + random.range(-0.15, 0.25), 'YXZ');
-        leaf.scale.set(1, 1, 0.25);
-        leaf.castShadow = true;
-        tree.add(leaf);
-      }
-      tree.position.set(x, 0, z);
-      tree.rotation.y = random() * 6.28;
-      scene.add(tree);
-      batch.add(tree);
-      solid(x, z, 0.4);
-    };
-    for (let i = 0; i < 14; i += 1) {
-      const a = (i / 14) * Math.PI * 2 + random.range(-0.1, 0.1);
-      const d = land.r + random.range(1.5, 7);
-      const x = land.x + Math.cos(a) * d;
-      const z = land.z + Math.sin(a) * d;
-      if (tools.onWalkway(x, z, 1.2)) continue;
-      palm(x, z, random.range(5, 8));
-    }
     await around(land, 'building_market_red', 2.3, land.r - 1.5, 4.2, 3.4);
     await around(land, 'building_market_yellow', 3.3, land.r - 1.5, 4.2, 3.4);
     await around(land, 'building_market_green', 4.3, land.r - 1.5, 4.2, 3.4);
@@ -89,7 +58,21 @@ export async function dressLands(tools) {
     await around(land, 'building_well_green', 0, 0, 4.2, 1.8, { face: false });
     await pile(land.x + 5, land.z + 7.5);
     await pile(land.x - 7.5, land.z - 4);
+    // A cannon, an anchor and barrels by the way to the lagoon.
+    await put('pirate', 'Prop_Cannon', land.x - 15.9, land.z - 4.2, 2.4, -1.9, 1.13);
+    solid(land.x - 15.9, land.z - 4.2, 1.3);
+    await put('pirate', 'Prop_Barrel', land.x - 17.8, land.z - 2.4, 2.2, 0.4);
+    await put('pirate', 'Prop_Barrel', land.x - 18.9, land.z - 3.7, 2.2, 1.9);
+    solid(land.x - 18.3, land.z - 3, 1.5);
     for (const a of [0.2, 1.8, 2.8, 3.8, 4.8, 5.7]) lantern(land.x + Math.cos(a) * (land.r - 0.6), land.z + Math.sin(a) * (land.r - 0.6), '#ffb45a');
+    for (let i = 0; i < 22; i += 1) {
+      const a = (i / 22) * Math.PI * 2 + random.range(-0.1, 0.1);
+      const d = land.r + random.range(3, 11);
+      const x = land.x + Math.cos(a) * d;
+      const z = land.z + Math.sin(a) * d;
+      if (tools.onWalkway(x, z, 3) || tools.blocked(x, z, 0.8)) continue;
+      await palm(x, z, random.range(6, 9));
+    }
   }
 
   // ---------------------------------------------------------------- Frontierland
@@ -193,6 +176,7 @@ export async function dressLands(tools) {
     const steel = new THREE.MeshPhongMaterial({ color: '#b9c6d6', shininess: 80, specular: '#ffffff' });
     const cyan = new THREE.MeshBasicMaterial({ color: '#58e0ff' });
     const violet = new THREE.MeshBasicMaterial({ color: '#b48cff' });
+    const SHIPS = ['Spaceship_FinnTheFrog', 'Spaceship_BarbaraTheBee', 'Spaceship_RaeTheRedPanda', 'Spaceship_FernandoTheFlamingo'];
     // Rocket tower
     const tower = new THREE.Group();
     tower.position.set(land.x + 9, 0, land.z - 9);
@@ -223,17 +207,9 @@ export async function dressLands(tools) {
       arm.rotation.z = Math.PI / 2;
       arm.position.set(Math.cos(a) * 2.7, 0, -Math.sin(a) * 2.7);
       arm.rotation.y = a;
-      const ship = new THREE.Group();
-      const hull = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 1.3, 6, 12), white);
-      hull.rotation.x = Math.PI / 2;
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.8, 12), i % 2 ? violet : cyan);
-      tip.rotation.x = -Math.PI / 2;
-      tip.position.z = -1.35;
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.6), steel);
-      fin.position.z = 0.7;
-      ship.add(hull, tip, fin);
-      ship.position.set(Math.cos(a) * 5.4, 0, -Math.sin(a) * 5.4);
-      ship.rotation.y = a;
+      const ship = await put('space', SHIPS[i % SHIPS.length], 0, 0, 0.3, 0, 0, { live: true });
+      ship.position.set(Math.cos(a) * 5.4, 0.2, -Math.sin(a) * 5.4);
+      ship.rotation.y = a + Math.PI; // nose first
       arms.add(arm, ship);
     }
     tower.add(arms);
@@ -246,23 +222,58 @@ export async function dressLands(tools) {
     solid(tower.position.x, tower.position.z, 4);
     animated.spinners.push({ object: arms, axis: 'y', speed: 0.5 });
     lampSpots.push({ x: tower.position.x, y: 9, z: tower.position.z, size: 16, tone: [0.45, 0.8, 1] });
-    // Domes
-    for (const [a, d, r] of [[1.2, land.r + 4, 5.5], [0.2, land.r + 5, 4.5], [5.0, land.r + 9, 6.5], [2.2, land.r + 3, 3.6]]) {
-      const x = land.x + Math.cos(a) * d;
-      const z = land.z + Math.sin(a) * d;
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), white);
-      dome.position.set(x, 0, z);
-      dome.castShadow = true;
-      dome.receiveShadow = true;
-      const band = new THREE.Mesh(new THREE.TorusGeometry(r * 0.985, 0.1, 6, 40), cyan);
-      band.rotation.x = Math.PI / 2;
-      band.position.set(x, r * 0.18, z);
-      const spike = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, r * 0.7, 6), steel);
-      spike.position.set(x, r + r * 0.3, z);
-      scene.add(dome, band, spike);
-      batch.add(dome, band, spike);
-      solid(x, z, r + 0.2);
-      lampSpots.push({ x, y: r * 0.6, z, size: r * 2.2, tone: [0.4, 0.75, 1] });
+    // The space port: a big dome, round and long houses with dishes on top, sun panels.
+    // The pack's buildings are gunmetal grey; this park's are bright, so they get a paler coat.
+    const pale = shared.get('space').clone();
+    pale.color.setScalar(1.7);
+    // `spots` are the solid parts, in the building's own measurements: [x, z, radius].
+    const port = async (name, angle, distance, scale, spots = []) => {
+      const object = await around(land, name, angle, distance, scale, 0, { folder: 'space', options: { skin: pale } });
+      const c = Math.cos(object.rotation.y);
+      const n = Math.sin(object.rotation.y);
+      for (const [lx, lz, r] of spots) solid(object.position.x + (lx * c + lz * n) * scale, object.position.z + (-lx * n + lz * c) * scale, r * scale);
+      return object.position;
+    };
+    const glowAt = (x, y, z, size) => lampSpots.push({ x, y, z, size, tone: [0.4, 0.75, 1] });
+    const LONG = [[0, -0.2, 2.2], [0, -4, 2.2]];
+    {
+      const dome = await port('Base_Large', 1.15, land.r + 6.5, 1.5, [[0, 0, 4.3]]);
+      glowAt(dome.x, 4, dome.z, 15);
+      const round = await port('House_Cylinder', 0.25, land.r + 5, 1.7, [[0, 0, 2.9]]);
+      await port('Roof_Antenna', 0.25, land.r + 5, 1.7);
+      glowAt(round.x, 4, round.z, 11);
+      const long = await port('House_Long', 2.15, land.r + 3.5, 1.6, LONG);
+      await port('Roof_Radar', 2.15, land.r + 3.5, 1.6);
+      glowAt(long.x, 4, long.z, 11);
+      const hall = await port('Building_L', 5.2, land.r + 8, 1.6, [...LONG, [3.8, -4, 2.2]]);
+      glowAt(hall.x, 4, hall.z, 12);
+      await port('SolarPanel_Structure', 1.75, land.r + 3, 1.3, [[0, 0, 2]]);
+      await port('SolarPanel_Structure', 2.78, land.r + 2.5, 1.3, [[0, 0, 2]]);
+    }
+    // A star ship parked in the square, and a little rover.
+    {
+      const x = land.x + 6.1;
+      const z = land.z + 8.5;
+      await put('space', 'Spaceship_RaeTheRedPanda', x, z, 0.75, 2.5, 0.33);
+      solid(x, z, 2.5);
+      glowAt(x, 2, z, 9);
+      await put('rover', 'Rover_Round', land.x - 9, land.z - 6.3, 0.55, 0.9, 0.1);
+      solid(land.x - 9, land.z - 6.3, 1.7);
+    }
+    // Little planets turning slowly overhead.
+    for (const [name, x, y, z, scale, speed] of [['Planet_1', 46, 12.5, -13, 1.25, 0.12], ['Planet_5', 65, 15, -27, 1, -0.09], ['Planet_9', 55, 11, -39, 0.8, 0.16]]) {
+      const planet = await put('space', name, x, z, scale, 0, y, { live: true, cast: false });
+      planet.rotation.z = 0.3;
+      animated.spinners.push({ object: planet, axis: 'y', speed });
+      glowAt(x, y, z, scale * 9);
+    }
+    // Glowing space trees round the square.
+    for (const a of [0.72, 1.62, 3.55, 4.25, 5.6]) {
+      const x = land.x + Math.cos(a) * (land.r - 0.4);
+      const z = land.z + Math.sin(a) * (land.r - 0.4);
+      await put('space', 'Tree_Light_1', x, z, 1.3, random() * 6.28);
+      solid(x, z, 0.4);
+      glowAt(x, 3.6, z, 5);
     }
     // Glowing ring gates along the way in
     for (const x of [30, 36, 42]) {
@@ -283,5 +294,56 @@ export async function dressLands(tools) {
         bulbs.push({ x, y: Math.sin(a) * 3.6, z: land.z + Math.cos(a) * 3.6, tone: bulbTones[x % 12 === 0 ? 4 : 2] });
       }
     }
+  }
+
+  // ---------------------------------------------------------------- the pirate lagoon
+  // A ship moored in the lake, a stepped pier out to it, and palms on the shore.
+  {
+    const ship = await put('pirate', 'Ship_Large', 0, 0, SHIP.scale, 0, 0, { live: true });
+    const mooring = new THREE.Group();
+    mooring.position.set(SHIP.x, 0, SHIP.z);
+    mooring.rotation.y = SHIP.turn;
+    mooring.add(ship);
+    scene.add(mooring);
+    animated.rockers.push({ object: ship, axis: 'x', amount: 0.012, speed: 0.8 });
+    const pierScale = PIER.step / 2.184;
+    for (let i = 0; i < PIER.tops.length; i += 1) {
+      await put('pirate', 'Dock', PIER.from - i * PIER.step + 0.092 * pierScale, PIER.z, pierScale, 0, PIER.tops[i] - 1.013 * pierScale);
+    }
+    // The gangplank from the end of the pier onto the main deck.
+    const endX = PIER.from - (PIER.tops.length - 0.5) * PIER.step;
+    const deckX = SHIP.x + 2.55 * SHIP.scale;
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(endX - deckX + 0.9, 0.12, 1.6), new THREE.MeshLambertMaterial({ color: '#7d5234' }));
+    plank.position.set((endX + deckX) / 2, 1.2, PIER.z);
+    plank.rotation.z = -0.04;
+    plank.castShadow = true;
+    plank.receiveShadow = true;
+    scene.add(plank);
+    batch.add(plank);
+    // Barrels and an anchor where the pier meets the shore.
+    await put('pirate', 'Prop_Barrel', PIER.from + 3.4, PIER.z - 2.6, 2.1, 0.5);
+    await put('pirate', 'Prop_Barrel', PIER.from + 4.5, PIER.z - 3.5, 2.1, 2.2);
+    solid(PIER.from + 3.9, PIER.z - 3, 1.4);
+    await put('pirate', 'Prop_Anchor', PIER.from + 3.6, PIER.z + 3.2, 3.2, 0.8, 0.02);
+    for (let i = 0; i < 16; i += 1) {
+      const a = (i / 16) * Math.PI * 2 + random.range(-0.12, 0.12);
+      const d = LAKE.r + random.range(2.6, 6.5);
+      const x = LAKE.x + Math.cos(a) * d;
+      const z = LAKE.z + Math.sin(a) * d;
+      if (tools.onPath(x, z, 3) || tools.blocked(x, z, 0.8) || Math.hypot(x - PIER.from, z - PIER.z) < 6) continue;
+      await palm(x, z, random.range(5.5, 8));
+    }
+    lampSpots.push({ x: SHIP.x, y: 4, z: SHIP.z, size: 16, tone: [1, 0.75, 0.4] });
+    const lamp = onShip(0.4, 0);
+    bulbs.push({ x: lamp.x, y: 12.9, z: lamp.z, tone: bulbTones[0] });
+  }
+
+  // ---------------------------------------------------------------- treasure chests
+  for (const [x, z, y, turn] of CHESTS) {
+    const closed = await put('pirate', 'Prop_Chest_Closed', x, z, 1.35, turn, y, { live: true });
+    const open = await put('pirate', 'Prop_Chest_Gold', x, z, 1.35, turn, y, { live: true });
+    open.visible = false;
+    solid(x, z, 0.85);
+    chests.push({ x, y, z, closed, open, done: false, pop: 0 });
   }
 }

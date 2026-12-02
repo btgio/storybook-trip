@@ -207,7 +207,7 @@ function placeholderCastle() {
 export async function buildWorld(scene, loader, base = './models') {
   const random = seeded(77);
   const colliders = [];
-  const animated = { balloons: [], flags: [], pennants: [], spinners: [] };
+  const animated = { balloons: [], flags: [], pennants: [], spinners: [], rockers: [] };
   const night = { level: 0, fades: [] }; // fades: functions called with 0..1
 
   // ---- sky ----
@@ -264,15 +264,19 @@ export async function buildWorld(scene, loader, base = './models') {
   const shared = new Map();
   // Things that never move are collected here and merged at the end (see bake.js).
   const batch = createBatch();
+  // The newer packs come as single .glb files, and may use more than one material.
+  const GLB = new Set(['space', 'pirate', 'rover']);
   const piece = async (folder, name, { cast = true, skin = null } = {}) => {
-    const url = `${base}/kit/${folder}/${name}.gltf`;
+    const glb = GLB.has(folder);
+    const url = `${base}/kit/${folder}/${name}.${glb ? 'glb' : 'gltf'}`;
     if (!cache.has(url)) cache.set(url, loader.loadAsync(url));
     const gltf = await cache.get(url);
     const object = gltf.scene.clone(true);
     object.traverse((o) => {
       if (!o.isMesh) return;
-      if (!shared.has(folder)) shared.set(folder, o.material);
-      o.material = skin || shared.get(folder);
+      const key = glb && shared.has(folder) && o.material.name !== shared.get(folder).name ? `${folder}:${o.material.name}` : folder;
+      if (!shared.has(key)) shared.set(key, o.material);
+      o.material = skin || shared.get(key);
       o.castShadow = cast;
       o.receiveShadow = true;
     });
@@ -582,7 +586,8 @@ export async function buildWorld(scene, loader, base = './models') {
 
   // ---- the lands around the hub, and their names over the paths ----
   const blocked = (x, z, margin = 0) => onWalkway(x, z, margin) || colliders.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + margin);
-  await dressLands({ scene, put, solid, random, gold, shared, bulbs, bulbTones, lampSpots, animated, lightString, balloonBunch, onWalkway, onPath, blocked, batch });
+  const chests = [];
+  await dressLands({ scene, put, solid, random, gold, shared, bulbs, bulbTones, lampSpots, animated, lightString, balloonBunch, onWalkway, onPath, blocked, batch, chests });
   for (const [name, path, distance] of ARCHES) {
     const spot = alongPath(path, distance);
     const arch = nameArch(name, { width: spot.width + 1.6 });
@@ -721,7 +726,11 @@ export async function buildWorld(scene, loader, base = './models') {
   water.position.set(LAKE.x, 0.06, LAKE.z);
   water.receiveShadow = true;
   scene.add(water);
-  solid(LAKE.x, LAKE.z, LAKE.r - 0.4);
+  // The lake is shallow enough to wade in: this is how deep it is at a point.
+  const depthAt = (x, z) => {
+    const inside = LAKE.r - 0.6 - Math.hypot(x - LAKE.x, z - LAKE.z);
+    return inside <= 0 ? 0 : Math.min(1, inside / 2.4) * 0.5;
+  };
   const glints = makeGlow(46, { twinkle: 1, speed: 3.2, star: 1, strength: 0.9 });
   for (let i = 0; i < 46; i += 1) {
     const a = random() * 6.28;
@@ -983,6 +992,7 @@ export async function buildWorld(scene, loader, base = './models') {
       pennant.rotation.x = Math.sin(time * 5 + pennant.userData.phase) * 0.12;
     }
     for (const spinner of animated.spinners) spinner.object.rotation[spinner.axis] += spinner.speed * dt;
+    for (const rocker of animated.rockers) rocker.object.rotation[rocker.axis] = Math.sin(time * rocker.speed + (rocker.phase || 0)) * rocker.amount;
     const ring = carousel.userData.ring;
     spin.speed += (spin.target - spin.speed) * Math.min(1, dt * 0.9);
     ring.rotation.y += dt * spin.speed;
@@ -1009,6 +1019,8 @@ export async function buildWorld(scene, loader, base = './models') {
     update,
     setNight,
     blocked,
+    depthAt,
+    chests,
     usesRealCastle: Boolean(castleFile),
     castleKind: castleFile ? 'yours' : builtCastle ? 'built' : 'box',
     baked,
