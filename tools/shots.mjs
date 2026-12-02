@@ -223,6 +223,46 @@ if (want('lagoon')) {
   await snap('chest-open', 700);
   await stand(0, 44);
 }
+if (want('shop')) {
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  await shot(null, null);
+  await g(() => { const d = window.__game.debug; d.hero.root.position.set(0, 0, 30); Object.assign(d.air, { y: 0, vy: 0, grounded: true }); d.view.yaw = Math.PI; d.addCoins(300 - Number(localStorage.getItem('omft.coins') || 0)); });
+  await page.click('.pill.coins', { force: true });
+  await snap('shop', 900);
+  // Buy the purple gown, the snow trail and Trixie.
+  await page.click('.shop .gowns .tile:nth-child(3)', { force: true });
+  await page.click('.shop .trails .tile:nth-child(4)', { force: true });
+  await page.click('.shop .fun .tile:nth-child(1)', { force: true });
+  await snap('shop-bought', 900);
+  console.log('after shopping:', await g(() => JSON.stringify({ coins: localStorage.getItem('omft.coins'), owned: localStorage.getItem('omft.owned'), gown: localStorage.getItem('omft.gown'), trail: localStorage.getItem('omft.trail'), pet: localStorage.getItem('omft.pet') })));
+  await page.click('.shop .close', { force: true });
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(9000);
+  await page.keyboard.up('ArrowUp');
+  await page.waitForTimeout(2500);
+  console.log('gaps to the hero (family, then Trixie):', await g(() => { const d = window.__game.debug; const h = d.hero.root.position; return [...d.people.slice(1), d.pet].map((p) => +Math.hypot(p.root.position.x - h.x, p.root.position.z - h.z).toFixed(1)).join(', '); }));
+  const at = await g(() => { const d = window.__game.debug; const p = d.hero.root.position; return [p.x, p.z]; });
+  await shot([at[0] + 3.2, 1.6, at[1] - 4.5], [at[0] + 0.6, 0.8, at[1] + 1.2]);
+  await snap('shop-gown-pet', 1500);
+  await shot(null, null);
+  await snap('shop-walk', 1200);
+  // A fireworks show from the shop.
+  await page.click('.pill.coins', { force: true });
+  await page.click('.shop .fun .tile:nth-child(2)', { force: true });
+  await g(() => { window.__game.debug.speed = 4; });
+  await snap('shop-show', 9000);
+  console.log('the sky goes back to', await g(() => window.__game.debug.clock().showRestore), 'after the show (0 is day)');
+  await g(() => { window.__game.debug.speed = 1; });
+  console.log('after the show:', await g(() => localStorage.getItem('omft.coins')));
+  // Everything is still there after closing and opening the game again.
+  await page.reload();
+  await page.waitForFunction(() => window.__game, null, { timeout: 180000 });
+  await page.evaluate(() => window.__game.debug.skipIntro());
+  await shot([2.8, 1.5, 39.4], [0.4, 0.9, 44.8]);
+  await snap('shop-after-reload', 2500);
+  console.log('after reload: pet showing', await g(() => window.__game.debug.pet.root.visible), 'gown', await g(() => localStorage.getItem('omft.gown')));
+  await shot(null, null);
+}
 if (want('jump')) {
   await shot(null, null);
   await page.evaluate(() => { const g = window.__game.debug; g.hero.root.position.set(-12.6, 0, -25); g.view.yaw = -Math.PI / 2; g.speed = 3; });

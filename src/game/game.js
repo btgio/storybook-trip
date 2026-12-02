@@ -14,12 +14,14 @@ import { glowUniforms, makeGlow, makeSparkles } from './glow.js';
 import { createInput } from './input.js';
 import { createLooks } from './looks.js';
 import { LOOKS, makePerson } from './people.js';
+import { createPet } from './pet.js';
 import { buildPlayground } from './playground.js';
 import { createCarousel } from './rides/carousel.js';
 import { createFlyers } from './rides/flyers.js';
 import { createKiddie } from './rides/kiddie.js';
 import { createTeacups } from './rides/teacups.js';
 import { starGeometry } from './shapes.js';
+import { createShop } from './shop.js';
 import { loadSlot } from './slots.js';
 import { SHIP, onShip } from './layout.js';
 import { clamp, lerp, smooth, turnToward } from './util.js';
@@ -163,6 +165,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     Object.assign(dinoBlock, { x: dino.root.position.x, z: dino.root.position.z, r: 1.9 });
     world.colliders.push(dinoBlock);
   }
+  const pet = await createPet(scene, loader, MODELS);
+  let trailTones = SPARK_TONES;
   const rider = { on: false };
   // Jumping: feet height, upward speed, and what makes a jump feel fair.
   const air = { y: 0, vy: 0, grounded: true, coyote: 0, jumps: 0, buffer: 0, squash: 0 };
@@ -194,6 +198,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   let showUntil = 0;
   let nextRocket = 0;
   let showArmed = false;
+  let showRestore = null; // the sky to go back to after a show bought in the prize shop
 
   function burst(x, y, z, count, { speed = 3, size = 0.36, span = 0.9, up = 1.5 } = {}) {
     for (let i = 0; i < count; i += 1) {
@@ -248,7 +253,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   hud.className = 'hud hidden';
   hud.innerHTML = `
     <div class="pill keys"><span class="star">★</span><span class="count"></span></div>
-    <div class="pill coins"><span class="coin"></span><span class="n"></span></div>
+    <button class="pill coins" aria-label="Prize shop"><span class="coin"></span><span class="n"></span><span class="bag">🛍️</span></button>
     <div class="pill stamps"><span class="ticket">🎟</span><span class="rides"></span></div>
     <button class="jump" aria-label="Jump"><span>⬆</span></button>
     <button class="board"></button>
@@ -287,8 +292,14 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   const showCoins = () => {
     coinEl.textContent = String(coinTotal);
   };
+  let shopHint = localStorage.getItem('omft.shopHint') === '1';
   const addCoins = (n) => {
     coinTotal += n;
+    if (!shopHint && n > 0 && coinTotal >= 25) {
+      shopHint = true;
+      localStorage.setItem('omft.shopHint', '1');
+      setTimeout(() => toast('Tap your coins to visit the prize shop!  🛍️', 5), 1200);
+    }
     localStorage.setItem('omft.coins', String(coinTotal));
     showCoins();
     hud.querySelector('.coins').classList.remove('pop');
@@ -371,6 +382,53 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     audio.sparkle();
     burst(hp.x, hero.height * 0.9, hp.z, 46, { speed: 4.2, size: 0.42, span: 1.2, up: 2.4 });
     launchRocket();
+  });
+
+  // ---- the prize shop: what coins are for ----
+  const shop = createShop(ui, {
+    coins: () => coinTotal,
+    spend: (n) => addCoins(-n),
+    hasPet: Boolean(pet),
+    celebrate: () => {
+      audio.treasure();
+      hero.cheer();
+    },
+    apply: (kind, item) => {
+      if (kind === 'gown') hero.setOutfit(item);
+      if (kind === 'trail') trailTones = item.tones.map((tone) => new THREE.Color(tone));
+      if (kind === 'pet' && pet) {
+        pet.root.visible = Boolean(item);
+        if (item) {
+          const hp = hero.root.position;
+          pet.root.position.set(hp.x - Math.sin(hero.heading) * 2.4 + 1, air.y, hp.z - Math.cos(hero.heading) * 2.4);
+          pet.hop();
+        }
+      }
+    },
+    launchShow: () => {
+      // The sky goes dark for the show and comes back to how it was afterwards.
+      audio.unlock();
+      if (showRestore === null) showRestore = sky.target;
+      sky.target = 1;
+      showUntil = time + 20;
+      nextRocket = time + 1.2;
+      toast('Fireworks!', 2);
+    },
+  });
+  {
+    // Put back what she had on last time.
+    const saved = shop.saved();
+    if (saved.gown.price > 0) hero.setOutfit(saved.gown);
+    if (saved.trail.price > 0) trailTones = saved.trail.tones.map((tone) => new THREE.Color(tone));
+    if (saved.pet && pet) {
+      pet.root.visible = true;
+      pet.root.position.set(start.x + 1.6, 0, start.z + 5);
+    }
+  }
+  hud.querySelector('.coins').addEventListener('click', () => {
+    if (mode.name !== 'play' || riding.ride) return;
+    audio.unlock();
+    shop.open();
   });
 
   // ---- grown-ups' panel: family faces ----
@@ -752,7 +810,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         trailTimer = 0.07;
         sparkles.emit(hp.x + (Math.random() - 0.5) * 0.5, 0.15 + Math.random() * 0.5, hp.z + (Math.random() - 0.5) * 0.5, {
           vy: 0.7 + Math.random() * 0.6,
-          color: SPARK_TONES[Math.floor(Math.random() * SPARK_TONES.length)],
+          color: trailTones[Math.floor(Math.random() * trailTones.length)],
           span: 0.8 + Math.random() * 0.5,
           size: 0.22 + Math.random() * 0.14,
           drag: 1,
@@ -893,6 +951,29 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       follower.update(dt, followerSpeed, camera);
     }
 
+    // Trixie trots along behind everyone, a little to one side.
+    if (pet && pet.root.visible) {
+      const spot = trail[Math.min(trail.length - 1, 15)];
+      const pp = pet.root.position;
+      const dx = spot.x + Math.cos(hero.heading) * 1.7 - pp.x;
+      const dz = spot.z - Math.sin(hero.heading) * 1.7 - pp.z;
+      const gap = Math.hypot(dx, dz);
+      let petSpeed = 0;
+      if (gap > 30) {
+        pp.set(spot.x, spot.y || 0, spot.z); // left far behind (after a ride): catch up at once
+      } else if (gap > 0.35 && !riding.ride) {
+        petSpeed = Math.min(pace * 1.3, gap * 3.5);
+        pp.x += (dx / gap) * petSpeed * dt;
+        pp.z += (dz / gap) * petSpeed * dt;
+        pet.heading = turnToward(pet.heading, Math.atan2(dx, dz), dt * 9);
+      }
+      const want = riding.ride ? 0 : spot.y || 0;
+      const up = Math.abs(want - pp.y) > 0.3;
+      pp.y += (want - pp.y) * Math.min(1, dt * 10);
+      pet.root.rotation.y = pet.heading;
+      pet.update(dt, petSpeed, up);
+    }
+
     // Rides: a board button near a gate, and the ride itself.
     for (const ride of rides) ride.idle(time, riding.ride === ride, dt);
     if (riding.ride) {
@@ -987,6 +1068,10 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       const step = dt * (mode.name === 'intro' ? 0.4 : 0.5);
       sky.level = sky.level < sky.target ? Math.min(sky.target, sky.level + step) : Math.max(sky.target, sky.level - step);
       applyNight(sky.level);
+    }
+    if (showRestore !== null && time > showUntil + 2) {
+      sky.target = showRestore;
+      showRestore = null;
     }
     if (showArmed && sky.level > 0.75) {
       showArmed = false;
@@ -1095,6 +1180,11 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     isPlaying: () => mode.name !== 'title',
     // for tests
     debug: Object.assign(debug, {
+      sky,
+      shop,
+      clock: () => ({ time, showUntil, showRestore }),
+      pet,
+      addCoins,
       hero, keys, found, view, people, others, renderer, world, mode, scene, getTreat, air, play, dino, rider, mountDino, hopOff,
       start: startPlaying,
       setNight: (value) => {

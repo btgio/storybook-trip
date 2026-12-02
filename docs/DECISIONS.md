@@ -94,6 +94,14 @@ ship can be boarded from a stepped pier, and seven treasure chests give ten coin
 found: the flying elephants, the teacups, the carousel horses, the coaster train and the
 rocket tower.
 
+**D-022 Coins buy things that change the game.** Tapping the coin counter opens a prize
+shop: four more gown colours, three more sparkle trails, a baby triceratops (Trixie) who
+follows the family, and a fireworks show that darkens the sky for twenty seconds. Prices
+are low enough that one good walk round the park buys something. Nothing costs real
+money, nothing is ever taken away, and a price she cannot yet afford answers with how
+many more coins to find, never a "no". What she owns and wears is saved on the iPad
+(`omft.owned`, `omft.gown`, `omft.trail`, `omft.pet`).
+
 ## Proposed
 
 (none)

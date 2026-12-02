@@ -75,6 +75,7 @@ const repainted = new Map();
 function kitBody(kit, height, look, id) {
   const model = SkeletonUtils.clone(kit.scene);
   const bones = {};
+  const painted = []; // the meshes whose colours can be changed later
   model.traverse((o) => {
     if (HIDE.test(o.name) || (look.hide && look.hide.test(o.name))) o.visible = false;
     if (o.isBone && (o.name === 'hips' || o.name === 'head')) bones[o.name] = o;
@@ -89,6 +90,7 @@ function kitBody(kit, height, look, id) {
         if (!repainted.has(key)) {
           repainted.set(key, repaint(o.material.map, { cloth: look.cloth, hair: isHead ? look.hair : null, skin: isArm && look.bareArms }));
         }
+        painted.push({ mesh: o, original: o.material.map, isHead, isArm, own: null });
         o.material = o.material.clone();
         o.material.map = repainted.get(key);
       }
@@ -116,7 +118,17 @@ function kitBody(kit, height, look, id) {
   model.traverse((o) => {
     if (o.isMesh && /_Head$/.test(o.name)) headMeshes.push(o);
   });
-  return { holder, model, bones, headMeshes, scale: model.scale.y, lift: model.position.y };
+  // Repaint the outfit in a new colour (the prize shop's gowns).
+  const recolor = (cloth) => {
+    for (const part of painted) {
+      const map = repaint(part.original, { cloth, hair: part.isHead ? look.hair : null, skin: part.isArm && look.bareArms });
+      part.mesh.material.map = map;
+      part.mesh.material.needsUpdate = true;
+      if (part.own) part.own.dispose();
+      part.own = map;
+    }
+  };
+  return { holder, model, bones, headMeshes, recolor, scale: model.scale.y, lift: model.position.y };
 }
 
 export async function makePerson({ id, height, color, gltf = null, kit = null, look = null }) {
@@ -129,6 +141,7 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
   const actions = { idle: null, walk: null, run: null, cheer: null, sit: null };
   const isModel = Boolean(gltf);
   const isKit = !gltf && Boolean(kit && look);
+  const outfit = { recolor: null, skirt: null };
   let clips = [];
   let animated = null;
 
@@ -156,6 +169,7 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
     animated = model;
   } else if (isKit) {
     const made = kitBody(kit, height, look, id);
+    outfit.recolor = made.recolor;
     pivot.add(made.holder);
     root.updateMatrixWorld(true);
     const s = made.scale;
@@ -173,6 +187,7 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
     kitHead.center.y += size * 0.45;
     if (look.skirt && made.bones.hips) {
       const skirt = makeSkirt(height, look.skirt);
+      outfit.skirt = skirt;
       const hips = made.bones.hips.getWorldPosition(new THREE.Vector3());
       skirt.position.set(hips.x, hips.y + height * 0.05, hips.z);
       pivot.add(skirt);
@@ -349,5 +364,17 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
     }
   }
 
-  return { id, root, height, setFace, setShade, update, cheer, sit, stretch, isModel, isKit };
+  // Change the colour of the outfit and the skirt (pack characters only).
+  function setOutfit({ cloth, skirt }) {
+    if (!outfit.recolor) return;
+    outfit.recolor(cloth);
+    if (outfit.skirt && skirt) {
+      const fresh = makeSkirt(height, { ...look.skirt, ...skirt });
+      outfit.skirt.material.map.dispose();
+      outfit.skirt.material.dispose();
+      outfit.skirt.material = fresh.material;
+      fresh.geometry.dispose();
+    }
+  }
+  return { id, root, height, setFace, setShade, setOutfit, update, cheer, sit, stretch, isModel, isKit };
 }
