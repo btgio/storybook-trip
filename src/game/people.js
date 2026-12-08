@@ -11,7 +11,7 @@
 
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { makeBow, makeSkirt, makeTiara, repaint } from './dress.js';
+import { cropHair, makeBow, makeSkirt, makeTiara, repaint } from './dress.js';
 import { faceTexture, headTexture, makeFacePatch, makeHeadCard } from './faces.js';
 import { castShadows, fitToHeight } from './slots.js';
 import { smooth } from './util.js';
@@ -39,10 +39,12 @@ export const LOOKS = {
   papa: { head: 1.32, kit: 'Mage', hide: /Hat|Cape/, cloth: TEAL },
   // The grandparents and Cousin stand in the park rather than following.
   anya: {
-    head: 1.2, kit: 'Rogue', hide: /Cape/, cloth: { h: 268, s: 0.42, base: 0.42, gain: 0.5 }, hair: { h: 40, s: 0.06, gain: 1.5 }, bareArms: false,
+    // Anya: warm tan skin and dark hair.
+    head: 1.2, kit: 'Rogue', hide: /Cape/, cloth: { h: 268, s: 0.42, base: 0.42, gain: 0.5 }, hair: { h: 24, s: 0.3, gain: 0.3 }, tone: { h: 25, s: 0.5, l: 0.6 }, bareArms: false,
     skirt: { top: '#b79cf2', hem: '#fff3ea', pattern: 'dots', length: 0.33, flare: 0.24 },
   },
-  peepaw: { head: 1.28, kit: 'Mage', hide: /Hat|Cape/, cloth: { h: 130, s: 0.4, base: 0.22, gain: 0.55, from: [215, 320] } },
+  // Peepaw: deep brown skin, and only a little hair, cropped close.
+  peepaw: { head: 1.28, kit: 'Mage', hide: /Hat|Cape/, cloth: { h: 130, s: 0.4, base: 0.22, gain: 0.55, from: [215, 320] }, hair: { h: 24, s: 0.2, gain: 0.32 }, tone: { h: 22, s: 0.46, l: 0.33 }, crop: { hair: '#4a4440', fit: 0.95, lift: 1.3, back: 1.14 } },
   cousin: { head: 1.28, kit: 'Mage', hide: /Hat|Cape/, cloth: { h: 4, s: 0.7, base: 0.3, gain: 0.55, from: [215, 320] } },
   naenae: {
     head: 0.9, kit: 'Rogue', hide: /Cape/, cloth: PINK, hair: { h: 32, s: 0.55, gain: 1.1 }, bareArms: true,
@@ -76,6 +78,7 @@ function kitBody(kit, height, look, id) {
   const model = SkeletonUtils.clone(kit.scene);
   const bones = {};
   const painted = []; // the meshes whose colours can be changed later
+  let cropped = null; // a head whose pack hair was cut away (see `crop`)
   model.traverse((o) => {
     if (HIDE.test(o.name) || (look.hide && look.hide.test(o.name))) o.visible = false;
     if (o.isBone && (o.name === 'hips' || o.name === 'head')) bones[o.name] = o;
@@ -88,14 +91,45 @@ function kitBody(kit, height, look, id) {
         const isArm = /_Arm/.test(o.name);
         const key = `${o.material.map.uuid}|${id}|${isHead}|${isArm}`;
         if (!repainted.has(key)) {
-          repainted.set(key, repaint(o.material.map, { cloth: look.cloth, hair: isHead ? look.hair : null, skin: isArm && look.bareArms }));
+          repainted.set(key, repaint(o.material.map, { cloth: look.cloth, hair: isHead ? look.hair : null, skin: isArm && look.bareArms, tone: look.tone }));
         }
         painted.push({ mesh: o, original: o.material.map, isHead, isArm, own: null });
         o.material = o.material.clone();
         o.material.map = repainted.get(key);
+        if (isHead && look.crop) {
+          o.geometry = cropHair(o.geometry, painted[painted.length - 1].original, 0);
+          o.material.side = THREE.DoubleSide;
+          cropped = o;
+        }
       }
     }
   });
+  // A cropped head is an open shell, so it gets a smooth scalp in the person's
+  // skin colour and a low band of short hair round the back and sides.
+  if (cropped && bones.head) {
+    model.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    const position = cropped.geometry.attributes.position;
+    const index = cropped.geometry.index;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < index.count; i += 1) box.expandByPoint(v.fromBufferAttribute(position, index.getX(i)));
+    const r = (box.max.x - box.min.x) * 0.5 * (look.crop.fit || 0.97);
+    const centre = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y + r * (look.crop.lift || 0.98), box.max.z - r * (look.crop.back || 1.04)).applyMatrix4(cropped.matrixWorld);
+    const boneScale = bones.head.getWorldScale(new THREE.Vector3()).x || 1;
+    const worldR = r * cropped.getWorldScale(new THREE.Vector3()).x;
+    const tone = look.tone || { h: 24, s: 0.55, l: 0.7 };
+    const scalp = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), new THREE.MeshLambertMaterial({ color: new THREE.Color().setHSL(tone.h / 360, tone.s * 1.05, tone.l * 0.7) }));
+    const band = new THREE.Mesh(new THREE.SphereGeometry(1.035, 28, 10, Math.PI * 0.93, Math.PI * 1.14, Math.PI * 0.4, Math.PI * 0.3), new THREE.MeshLambertMaterial({ color: look.crop.hair || '#4a4440', side: THREE.DoubleSide }));
+    const cap = new THREE.Group();
+    cap.add(scalp, band);
+    cap.scale.setScalar(worldR / boneScale);
+    cap.position.copy(bones.head.worldToLocal(centre));
+    cap.traverse((o) => {
+      if (o.isMesh) o.castShadow = true;
+    });
+    bones.head.add(cap);
+    cropped.userData.cap = cap;
+  }
   // Measure the body itself, not hidden hats, capes or weapons.
   const measure = (pattern) => {
     const box = new THREE.Box3();
@@ -121,7 +155,7 @@ function kitBody(kit, height, look, id) {
   // Repaint the outfit in a new colour (the prize shop's gowns).
   const recolor = (cloth) => {
     for (const part of painted) {
-      const map = repaint(part.original, { cloth, hair: part.isHead ? look.hair : null, skin: part.isArm && look.bareArms });
+      const map = repaint(part.original, { cloth, hair: part.isHead ? look.hair : null, skin: part.isArm && look.bareArms, tone: look.tone });
       part.mesh.material.map = map;
       part.mesh.material.needsUpdate = true;
       if (part.own) part.own.dispose();
@@ -250,6 +284,7 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
     for (const mesh of kitHead.meshes) {
       mesh.material.colorWrite = !wearing;
       mesh.material.depthWrite = !wearing;
+      if (mesh.userData.cap) mesh.userData.cap.visible = !wearing; // the photo brings its own hair
     }
     for (const extra of kitHead.extras) {
       if (wearing) {

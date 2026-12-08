@@ -16,6 +16,7 @@ import { createLooks } from './looks.js';
 import { LOOKS, makePerson } from './people.js';
 import { createParade } from './parade.js';
 import { createPet } from './pet.js';
+import { createRaptors } from './raptors.js';
 import { createBook, createFriends } from './friends.js';
 import { buildPlayground } from './playground.js';
 import { createCarousel } from './rides/carousel.js';
@@ -210,6 +211,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     world.colliders.push(dinoBlock);
   }
   const pet = await createPet(scene, loader, MODELS);
+  const raptors = await createRaptors(scene, loader, MODELS, FAMILY.slice(1));
   let trailTones = SPARK_TONES;
   const rider = { on: false };
   // Jumping: feet height, upward speed, and what makes a jump feel fair.
@@ -880,6 +882,14 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     dino.roar();
     burst(hero.root.position.x, 3, hero.root.position.z, 40, { speed: 5, size: 0.4, span: 1 });
     setTimeout(() => autograph('rexy'), 1500);
+    if (raptors) {
+      raptors.show(true);
+      for (let i = 1; i < people.length; i += 1) {
+        people[i].sit(true);
+        const fp = people[i].root.position;
+        burst(fp.x, 1.2, fp.z, 18, { speed: 3, size: 0.32, span: 0.8 });
+      }
+    }
     toast('🦖 You are riding the T-Rex! Jump to stomp. Tap the wand to ROAR!', 6);
     riding.near = null;
   }
@@ -887,6 +897,14 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     if (!rider.on) return;
     rider.on = false;
     hero.sit(false);
+    if (raptors) {
+      raptors.show(false);
+      for (let i = 1; i < people.length; i += 1) {
+        people[i].sit(false);
+        const fp = people[i].root.position;
+        burst(fp.x, 1.2, fp.z, 14, { speed: 3, size: 0.3, span: 0.7 });
+      }
+    }
     // She stays where she is left, and the hero steps down beside her.
     const hp = hero.root.position;
     Object.assign(dinoBlock, { x: hp.x, z: hp.z, r: 1.9 });
@@ -1164,7 +1182,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     for (let i = 1; i < people.length && !riding.ride; i += 1) {
       const follower = people[i];
       // Two walk either side and one tucks in behind, so the hero is never hidden.
-      const [back, side] = [[5, -1.05], [5, 1.05], [9, 0]][i - 1];
+      // On raptors they spread out, so nobody is hidden behind the T-Rex.
+      const [back, side] = (rider.on ? [[11, -3.3], [11, 3.3], [19, 0]] : [[5, -1.05], [5, 1.05], [9, 0]])[i - 1];
       const spot = trail[Math.min(trail.length - 1, back)];
       const fp = follower.root.position;
       const dx = spot.x + Math.cos(hero.heading) * side - fp.x;
@@ -1178,8 +1197,12 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         follower.heading = turnToward(follower.heading, Math.atan2(dx, dz), dt * 10);
       }
       follower.root.rotation.y = follower.heading;
-      fp.y += ((spot.y || 0) - fp.y) * Math.min(1, dt * 14); // they hop where she hopped
-      follower.update(dt, followerSpeed, camera);
+      const ground = follower.ground === undefined ? fp.y : follower.ground;
+      follower.ground = ground + ((spot.y || 0) - ground) * Math.min(1, dt * 14); // they hop where she hopped
+      // While she is on the T-Rex, each of them rides a raptor.
+      const seatY = raptors ? raptors.place(i - 1, dt, fp.x, follower.ground, fp.z, follower.heading, followerSpeed, Math.abs((spot.y || 0) - follower.ground) > 0.4) : follower.ground;
+      fp.y = seatY > follower.ground + 0.05 ? Math.max(follower.ground, seatY - 0.42 * (follower.height / 2.2)) : follower.ground;
+      follower.update(dt, rider.on ? 0 : followerSpeed, camera);
     }
 
     // Trixie trots along behind everyone, a little to one side.
@@ -1464,6 +1487,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     debug: Object.assign(debug, {
       sky,
       quality,
+      raptors,
       parade,
       startParade,
       friends,

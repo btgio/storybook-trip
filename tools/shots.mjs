@@ -388,6 +388,32 @@ if (want('show')) {
   await g(() => { window.__game.debug.speed = 1; });
   await night(0);
 }
+if (want('raptors')) {
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  await shot(null, null);
+  await g(() => { const d = window.__game.debug; d.hero.root.position.set(-66, 0, -37); Object.assign(d.air, { y: 0, vy: 0, grounded: true }); });
+  await page.waitForTimeout(1500);
+  await g(() => { localStorage.setItem('omft.autographs', '["rexy","cousin"]'); });
+  await g(() => window.__game.debug.mountDino());
+  await page.waitForTimeout(2500);
+  await g(() => document.querySelectorAll('.panel.open').forEach((el) => el.classList.remove('open')));
+  await page.keyboard.down('ArrowDown');
+  await page.waitForTimeout(5000);
+  // The family starts the test far away: bring them to where they would be.
+  await g(() => { const d = window.__game.debug; const h = d.hero.root.position; d.people.slice(1).forEach((p, i) => p.root.position.set(h.x + [-2.6, 2.6, 0][i], 0, h.z - 3.5 - (i === 2 ? 3 : 0))); });
+  await page.waitForTimeout(6000);
+  await page.keyboard.up('ArrowDown');
+  await page.waitForTimeout(2500);
+  const at = await g(() => { const p = window.__game.debug.hero.root.position; return [p.x, p.z, window.__game.debug.hero.heading]; });
+  await shot([at[0] + Math.sin(at[2]) * 9 + 4, 3.2, at[1] + Math.cos(at[2]) * 9], [at[0] - Math.sin(at[2]) * 2, 2, at[1] - Math.cos(at[2]) * 2]);
+  await snap('raptors-front', 1500);
+  await shot(null, null);
+  await snap('raptors-play', 1200);
+  console.log('raptors showing:', await g(() => window.__game.debug.raptors.list.map((r) => r.root.visible).join(',')), 'family heights:', await g(() => window.__game.debug.people.map((p) => +p.root.position.y.toFixed(2)).join(', ')));
+  await g(() => window.__game.debug.hopOff());
+  await page.waitForTimeout(2500);
+  console.log('after hopping off:', await g(() => window.__game.debug.raptors.list.map((r) => r.root.visible).join(',')), await g(() => window.__game.debug.people.map((p) => +p.root.position.y.toFixed(2)).join(', ')));
+}
 if (want('jump')) {
   await shot(null, null);
   await page.evaluate(() => { const g = window.__game.debug; g.hero.root.position.set(-12.6, 0, -25); g.view.yaw = -Math.PI / 2; g.speed = 3; });
@@ -435,8 +461,16 @@ if (want('dino')) {
   await page.evaluate(() => { window.__game.debug.speed = 1; });
 }
 if (want('folks')) {
+  await page.evaluate(() => document.querySelectorAll('.panel.open').forEach((el) => el.classList.remove('open')));
   await shot([0, 3.2, 30], [0, 1.6, 44]);
   await snap('folks', 2500);
+  for (const [who, x] of [['anya', -6.6], ['peepaw', 6.6]]) {
+    const toward = x < 0 ? 1 : -1; // they face the street
+    await shot([x + toward * 3, 1.6, 43.4], [x, 1.1, 42.6]);
+    await snap(`folks-${who}-a`, 1200);
+    await shot([x + toward * 1.6, 1.9, 40.4], [x, 1.2, 42.6]);
+    await snap(`folks-${who}-b`, 1200);
+  }
   await shot(null, null);
   await page.evaluate(() => { window.__game.debug.hero.root.position.set(5.2, 0, -14.6); });
   await snap('cart', 3000);

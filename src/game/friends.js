@@ -153,6 +153,9 @@ export function createBook(ui, pill, game) {
       card.querySelector('.note').textContent = text(page);
       card.querySelector('.sig').innerHTML = signature(page);
       card.classList.add('open');
+      // It closes by itself after a while, so it never holds up the game.
+      clearTimeout(card.timer);
+      card.timer = setTimeout(() => close(card), 7000);
       if (signed.size === PAGES.length) game.onComplete();
       return true;
     },

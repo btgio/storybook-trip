@@ -29,8 +29,9 @@ export function fromHsl(h, s, l) {
 }
 
 // Repaints a pack texture: `cloth` replaces the greens of the original outfit,
-// `hair` replaces the darker browns (used on the head only).
-export function repaint(map, { cloth, hair, skin }) {
+// `hair` replaces the darker browns (used on the head only), and `tone`
+// ({ h, s, l }) is the person's own skin colour, in place of the pack's.
+export function repaint(map, { cloth, hair, skin, tone }) {
   const image = map.image;
   const canvas = document.createElement('canvas');
   canvas.width = image.width;
@@ -44,8 +45,9 @@ export function repaint(map, { cloth, hair, skin }) {
     let out = null;
     const [lo, hi] = cloth && cloth.from ? cloth.from : [60, 195];
     if (cloth && sat > 0.22 && h > lo && h < hi) out = fromHsl(cloth.h, cloth.s, Math.min(0.95, cloth.base + l * cloth.gain));
-    else if (skin && sat > 0.22 && h > 4 && h < 38 && l < 0.58) out = fromHsl(24, 0.62, Math.min(0.86, 0.58 + l * 0.42));
+    else if (skin && sat > 0.22 && h > 4 && h < 38 && l < 0.58) out = tone ? fromHsl(tone.h, tone.s, Math.min(0.9, tone.l * (0.86 + l * 0.3))) : fromHsl(24, 0.62, Math.min(0.86, 0.58 + l * 0.42));
     else if (hair && sat > 0.22 && h > 4 && h < 38 && l < 0.58) out = fromHsl(hair.h, hair.s, Math.min(0.9, l * hair.gain));
+    else if (tone && sat > 0.18 && h > 4 && h < 46 && l >= 0.58) out = fromHsl(tone.h, tone.s, Math.min(0.92, tone.l * (l / 0.74)));
     if (out) {
       px[i] = out[0];
       px[i + 1] = out[1];
@@ -142,4 +144,46 @@ export function makeBow(height, tone) {
   }
   bow.add(new THREE.Mesh(new THREE.SphereGeometry(height * 0.035, 10, 8), mat));
   return bow;
+}
+
+// A close crop: returns a copy of a head's geometry without its hair. The
+// pack paints hair, brows and eyes from the same dark colours, so hair is
+// told apart by where it is: dark triangles that are not on the front of the
+// face. `keep` (0..1) leaves a band of hair low at the back and sides.
+export function cropHair(geometry, map, keep = 0.42) {
+  const image = map.image;
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  g.drawImage(image, 0, 0);
+  const px = g.getImageData(0, 0, canvas.width, canvas.height).data;
+  const position = geometry.attributes.position;
+  const uv = geometry.attributes.uv;
+  const index = geometry.index;
+  geometry.computeBoundingBox();
+  const box = geometry.boundingBox;
+  const size = box.getSize(new THREE.Vector3());
+  const kept = [];
+  let removed = 0;
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i);
+    const b = index.getX(i + 1);
+    const c = index.getX(i + 2);
+    const u = (uv.getX(a) + uv.getX(b) + uv.getX(c)) / 3;
+    const v = (uv.getY(a) + uv.getY(b) + uv.getY(c)) / 3;
+    const at = (Math.min(canvas.height - 1, Math.max(0, Math.floor(v * canvas.height))) * canvas.width + Math.min(canvas.width - 1, Math.max(0, Math.floor(u * canvas.width)))) * 4;
+    const light = (px[at] + px[at + 1] + px[at + 2]) / 765;
+    const y = ((position.getY(a) + position.getY(b) + position.getY(c)) / 3 - box.min.y) / size.y;
+    const z = ((position.getZ(a) + position.getZ(b) + position.getZ(c)) / 3 - box.min.z) / size.z;
+    const dark = light < 0.3;
+    const onFace = z > 0.62 && y < 0.72; // brows, eyes, mouth
+    const lowBand = y < keep && z < 0.45; // a little hair left round the back
+    if (dark && !onFace && !lowBand) removed += 1;
+    else kept.push(a, b, c);
+  }
+  const out = geometry.clone();
+  out.setIndex(kept);
+  out.userData.removed = removed;
+  return out;
 }

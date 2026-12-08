@@ -15,6 +15,7 @@
   Quaternius, CC0, with their weapons removed. Their names, notes and autographs are this game's own.
 - **The parade's dinosaurs and small ship (`kit/dino/Stegosaurus.glb`, `kit/dino/Parasaurolophus.glb`,
   `kit/pirate/Ship_Small.glb`)**: Quaternius, CC0, recoloured here.
+- **The family's raptors (`kit/dino/Velociraptor.glb`)**: Quaternius, CC0, recoloured here.
 - **three.js**: MIT licence.
 - **Head cut-outs (`public/vendor/selfie/`)**: MediaPipe Selfie Segmentation by Google, Apache 2.0 licence.
   It runs on the iPad itself and sends nothing anywhere.
