@@ -86,10 +86,52 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   const HEAD_NIGHT = new THREE.Color('#c9c4f2');
   const NIGHT = { sky: new THREE.Color('#8f9cff'), ground: new THREE.Color('#4a3f86'), sun: new THREE.Color('#aebfff'), fog: new THREE.Color('#3a2f6e') };
 
+  // ---- drawing quality: full, or a lighter setting for older iPads ----
+  // 'auto' watches how smoothly the park runs and switches to light by itself.
+  const quality = { choice: localStorage.getItem('omft.quality') || 'auto', light: false, slow: 0, frames: 0, total: 0, settled: false };
+  if (!['auto', 'full', 'light'].includes(quality.choice)) quality.choice = 'auto';
+  let showQuality = () => {}; // filled in once the grown-ups' panel exists
+  function applyQuality() {
+    const light = quality.choice === 'light' || (quality.choice === 'auto' && localStorage.getItem('omft.quality.found') === 'light');
+    quality.light = light;
+    looks.setLight(light);
+    const size = light ? 1024 : 2048;
+    if (sun.shadow.mapSize.x !== size) {
+      sun.shadow.mapSize.set(size, size);
+      if (sun.shadow.map) {
+        sun.shadow.map.dispose();
+        sun.shadow.map = null;
+      }
+    }
+    resize();
+  }
+  // Called every frame with the real time it took. Two slow five-second
+  // stretches in a row while playing switch 'auto' to the lighter setting.
+  function watchSpeed(seconds) {
+    if (quality.choice !== 'auto' || quality.light || quality.settled || mode.name !== 'play' || seconds > 2) return; // a gap over two seconds is a pause, not a slow frame
+    quality.frames += 1;
+    quality.total += seconds;
+    if (quality.total < 5) return;
+    const fps = quality.frames / quality.total;
+    quality.frames = 0;
+    quality.total = 0;
+    if (fps < 38) quality.slow += 1;
+    else {
+      quality.slow = 0;
+      quality.checks = (quality.checks || 0) + 1;
+      if (quality.checks >= 6) quality.settled = true; // it runs well here: stop watching
+    }
+    if (quality.slow >= 2) {
+      localStorage.setItem('omft.quality.found', 'light');
+      applyQuality();
+      showQuality();
+    }
+  }
+
   function resize() {
     const width = window.innerWidth;
     const height = window.innerHeight;
-    const ratio = Math.min(window.devicePixelRatio || 1, looks.fancy ? 1.5 : 2);
+    const ratio = Math.min(window.devicePixelRatio || 1, quality.light ? 1.25 : looks.fancy ? 1.5 : 2);
     renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
     looks.setSize(width, height, ratio);
@@ -200,7 +242,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   let showArmed = false;
   let showRestore = null; // the sky to go back to after a show bought in the prize shop
 
-  function burst(x, y, z, count, { speed = 3, size = 0.36, span = 0.9, up = 1.5 } = {}) {
+  function burst(x, y, z, count, { speed = 3, size = 0.36, span = 0.9, up = 1.5, color = null } = {}) {
     for (let i = 0; i < count; i += 1) {
       const a = Math.random() * Math.PI * 2;
       const b = Math.acos(2 * Math.random() - 1);
@@ -209,7 +251,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         vx: Math.sin(b) * Math.cos(a) * s,
         vy: Math.cos(b) * s + up,
         vz: Math.sin(b) * Math.sin(a) * s,
-        color: SPARK_TONES[i % SPARK_TONES.length],
+        color: color || SPARK_TONES[i % SPARK_TONES.length],
         span: span * (0.6 + Math.random() * 0.6),
         size: size * (0.7 + Math.random() * 0.6),
         drag: 2.2,
@@ -439,6 +481,13 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       <h2>For grown-ups: family faces</h2>
       <p>Pick a photo for each person, then fit the whole head inside the outline. A clear, front-on photo works best. Photos stay on this iPad and are never sent anywhere.</p>
       <div class="rows"></div>
+      <div class="drawing">
+        <span class="label">Drawing</span>
+        <button class="wide pick" data-q="auto">Auto</button>
+        <button class="wide pick" data-q="full">Full</button>
+        <button class="wide pick" data-q="light">Light</button>
+        <span class="now"></span>
+      </div>
       <div class="foot">
         <button class="wide reset">Hide the Star Keys again</button>
         <button class="wide close">Done</button>
@@ -482,6 +531,25 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     });
     rows.appendChild(row);
   }
+  showQuality = () => {
+    panel.querySelectorAll('.drawing .pick').forEach((button) => button.classList.toggle('on', button.dataset.q === quality.choice));
+    panel.querySelector('.drawing .now').textContent = quality.choice === 'auto' ? (quality.light ? 'Auto chose Light: this iPad runs smoother without the glow.' : 'Auto is using Full.') : quality.choice === 'light' ? 'Lighter drawing: no glow, softer shadows, smoother on older iPads.' : 'Full drawing with glow.';
+  };
+  panel.querySelectorAll('.drawing .pick').forEach((button) => {
+    button.addEventListener('click', () => {
+      quality.choice = button.dataset.q;
+      localStorage.setItem('omft.quality', quality.choice);
+      if (quality.choice === 'auto') {
+        // Start measuring again from scratch.
+        localStorage.removeItem('omft.quality.found');
+        Object.assign(quality, { slow: 0, frames: 0, total: 0, settled: false, checks: 0 });
+      }
+      applyQuality();
+      showQuality();
+    });
+  });
+  applyQuality();
+  showQuality();
   hud.querySelector('.gear').addEventListener('click', () => panel.classList.add('open'));
   panel.querySelector('.close').addEventListener('click', () => panel.classList.remove('open'));
   panel.querySelector('.reset').addEventListener('click', () => {
@@ -500,7 +568,82 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
   // ---- getting on and off rides ----
-  const rideContext = { people, hero, audio, burst, move: { x: 0, y: 0 }, tap: false };
+  // A ride can ask for night while it runs; the sky goes back to how it was afterwards.
+  let rideSky = null;
+  const rideContext = {
+    people,
+    hero,
+    audio,
+    burst,
+    move: { x: 0, y: 0 },
+    tap: false,
+    night(on) {
+      if (on && rideSky === null) {
+        rideSky = sky.target;
+        sky.target = 1;
+      } else if (!on && rideSky !== null) {
+        sky.target = rideSky;
+        rideSky = null;
+      }
+    },
+  };
+
+  // ---- rides with levels: a picker on the way in, a medal on the way out ----
+  const MEDAL_ICONS = ['☆', '🥉', '🥈', '🥇'];
+  const levelPanel = document.createElement('div');
+  levelPanel.className = 'panel levels';
+  levelPanel.innerHTML = '<div class="sheet"><h2></h2><div class="note">Every ride wins a medal. A medal opens the next level.</div><div class="tiles"></div><div class="foot"><button class="wide close">Not now</button></div></div>';
+  ui.appendChild(levelPanel);
+  levelPanel.querySelector('.close').addEventListener('click', () => levelPanel.classList.remove('open'));
+  function chooseLevel(ride) {
+    if (mode.name !== 'play' || riding.ride || rider.on) return;
+    audio.unlock();
+    levelPanel.querySelector('h2').textContent = `${ride.icon} ${ride.name}`;
+    const tiles = levelPanel.querySelector('.tiles');
+    tiles.textContent = '';
+    ride.levels().forEach((level, i) => {
+      const button = document.createElement('button');
+      button.className = 'tile level';
+      button.classList.toggle('locked', level.locked);
+      button.innerHTML = `<span class="art">${level.locked ? '🔒' : level.icon}</span><span class="name">Level ${i + 1}<br>${level.name}</span><span class="tag">${level.locked ? `Win a medal on level ${i}` : `${MEDAL_ICONS[level.medal]} ${level.medal ? 'Best so far' : 'New!'}`}</span>`;
+      button.addEventListener('click', () => {
+        if (level.locked) {
+          button.classList.remove('wiggle');
+          void button.offsetWidth;
+          button.classList.add('wiggle');
+          return;
+        }
+        levelPanel.classList.remove('open');
+        ride.pick(i);
+        startRide(ride);
+      });
+      tiles.appendChild(button);
+    });
+    levelPanel.classList.add('open');
+  }
+  const medalPanel = document.createElement('div');
+  medalPanel.className = 'panel medal';
+  medalPanel.innerHTML = '<div class="sheet"><div class="big"></div><h2></h2><div class="line"></div><div class="extra"></div><div class="foot"><button class="wide again">Ride again</button><button class="wide close">Back to the park</button></div></div>';
+  ui.appendChild(medalPanel);
+  let medalRide = null;
+  medalPanel.querySelector('.close').addEventListener('click', () => medalPanel.classList.remove('open'));
+  medalPanel.querySelector('.again').addEventListener('click', () => {
+    medalPanel.classList.remove('open');
+    if (medalRide) chooseLevel(medalRide);
+  });
+  function showMedal(ride, reward) {
+    medalRide = ride;
+    medalPanel.querySelector('.big').textContent = MEDAL_ICONS[reward.medal];
+    medalPanel.querySelector('h2').textContent = `${reward.medalName} medal!`;
+    medalPanel.querySelector('.line').textContent = `${reward.level}: ${reward.points} of ${reward.possible} points.  +${reward.coins} coins`;
+    const extra = [];
+    if (reward.golden) extra.push('Gold on every level! The train has turned golden.');
+    else if (reward.opened) extra.push(`${reward.opened} is now open!`);
+    if (reward.canGoHigher && !reward.golden) extra.push(reward.medal === 1 ? 'Grab more stars for silver.' : 'Nearly all of them wins gold.');
+    medalPanel.querySelector('.extra').textContent = extra.join('  ');
+    medalPanel.classList.add('open');
+  }
+
   function startRide(ride) {
     if (mode.name !== 'play' || riding.ride || rider.on) return;
     audio.unlock();
@@ -522,6 +665,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   function finishRide() {
     const ride = riding.ride;
     const summary = ride.summary();
+    const reward = ride.reward ? ride.reward() : null;
     ride.end(rideContext);
     riding.ride = null;
     scoreEl.classList.remove('show');
@@ -545,7 +689,12 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     showStamps();
     audio.fanfare();
     burst(hero.root.position.x, 1.4, hero.root.position.z, 50, { speed: 4.5, size: 0.42, span: 1.2, up: 2.4 });
-    toast(`${ride.icon} ${summary} You earned a stamp!`, 5);
+    if (reward) {
+      addCoins(reward.coins);
+      showMedal(ride, reward);
+    } else {
+      toast(`${ride.icon} ${summary} You earned a stamp!`, 5);
+    }
     mode.name = 'play';
     mode.since = time;
   }
@@ -572,7 +721,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   }
   // Places where a big button appears: each ride's gate, and the cart.
   const stops = [
-    ...rides.map((ride) => ({ x: ride.gate.x, z: ride.gate.z, reach: 3, label: `${ride.icon} Ride!`, go: () => startRide(ride) })),
+    ...rides.map((ride) => ({ x: ride.gate.x, z: ride.gate.z, reach: 3, label: `${ride.icon} Ride!`, go: () => (ride.levels ? chooseLevel(ride) : startRide(ride)) })),
     { x: CART_STOP.x, z: CART_STOP.z, reach: 3, label: '🍦 Get a treat!', go: getTreat, ready: () => time >= treatReady },
   ];
   // ---- the T-Rex: hop on, hop off ----
@@ -1160,6 +1309,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   let running = true;
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000) * debug.speed;
+    if (running) watchSpeed((now - last) / 1000);
     last = now;
     if (running) {
       update(dt);
@@ -1181,6 +1331,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     // for tests
     debug: Object.assign(debug, {
       sky,
+      quality,
       shop,
       clock: () => ({ time, showUntil, showRestore }),
       pet,

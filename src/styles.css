@@ -629,3 +629,121 @@ body {
   25% { rotate: -3deg; }
   75% { rotate: 3deg; }
 }
+
+/* ---- ride levels and medals ---- */
+.levels .sheet,
+.medal .sheet {
+  width: min(640px, 92vw);
+  text-align: center;
+}
+.levels .note {
+  margin: 4px 0 16px;
+  font-size: 20px;
+  color: #7a675c;
+}
+.levels .tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.levels .tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 8px 14px;
+  border: 0;
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow: 0 5px 0 #e6d6b0;
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.levels .tile:active {
+  translate: 0 3px;
+  box-shadow: 0 2px 0 #e6d6b0;
+}
+.levels .tile .art {
+  font-size: 56px;
+  line-height: 64px;
+}
+.levels .tile .name {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.levels .tile .tag {
+  font-size: 18px;
+  font-weight: 700;
+  color: #7a675c;
+}
+.levels .tile.locked {
+  background: #f1ebdf;
+  opacity: 0.75;
+}
+.levels .tile.wiggle {
+  animation: wiggle 0.35s ease-in-out;
+}
+.levels .foot,
+.medal .foot {
+  margin-top: 18px;
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+.medal .big {
+  font-size: 120px;
+  line-height: 130px;
+  animation: medal-in 0.6s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.medal h2 {
+  margin: 0 0 8px;
+  font-size: 38px;
+}
+.medal .line {
+  font-size: 22px;
+  font-weight: 700;
+}
+.medal .extra {
+  min-height: 26px;
+  margin-top: 8px;
+  font-size: 20px;
+  color: #7a675c;
+}
+@keyframes medal-in {
+  from { scale: 0.2; rotate: -30deg; opacity: 0; }
+  to { scale: 1; rotate: 0deg; opacity: 1; }
+}
+
+/* ---- grown-ups: drawing quality ---- */
+.drawing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 2px dashed #eadcbd;
+}
+.drawing .label {
+  font-size: 20px;
+  font-weight: 700;
+  margin-right: 4px;
+}
+.drawing .pick {
+  min-width: 0;
+  padding: 10px 20px;
+  font-size: 18px;
+}
+.drawing .pick.on {
+  background: #58c98a;
+  color: #ffffff;
+  box-shadow: 0 4px 0 #3c9c68;
+}
+.drawing .now {
+  flex-basis: 100%;
+  font-size: 17px;
+  color: #7a675c;
+}

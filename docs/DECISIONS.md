@@ -102,6 +102,19 @@ money, nothing is ever taken away, and a price she cannot yet afford answers wit
 many more coins to find, never a "no". What she owns and wears is saved on the iPad
 (`omft.owned`, `omft.gown`, `omft.trail`, `omft.pet`).
 
+**D-023 Rides can have levels and medals.** The coaster is the first: three levels, each
+faster, with balloons to pop from level 2 and a night ride on level 3. Every ride ends
+with a medal (bronze at the least, so it cannot be failed), any medal opens the next
+level, medals pay coins, and gold on all three turns the train golden. A ride opts in by
+providing `levels()`, `pick(index)` and `reward()`; the game shows the level picker and
+the medal card. Progress is saved in `omft.coaster`.
+
+**D-024 A lighter drawing setting, chosen automatically.** The grown-ups' panel has
+Drawing: Auto, Full or Light. Light turns off the glow pass, halves the shadow detail
+and draws fewer pixels. Auto (the default) measures the real frame rate while playing
+and switches to Light after two slow five-second stretches in a row, remembering that
+for next time.
+
 ## Proposed
 
 (none)

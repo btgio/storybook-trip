@@ -49,8 +49,14 @@ export function createLooks(renderer, scene, camera) {
   } catch {
     composer = null;
   }
+  let light = false; // the lighter setting: plain drawing, no glow pass
   return {
-    fancy: Boolean(composer),
+    get fancy() {
+      return Boolean(composer) && !light;
+    },
+    setLight(on) {
+      light = on;
+    },
     setSize(width, height, pixelRatio) {
       if (!composer) return;
       composer.setPixelRatio(pixelRatio);
@@ -63,7 +69,7 @@ export function createLooks(renderer, scene, camera) {
       bloom.threshold = 1.0 + k * 0.25; // only the brightest lights glow at night, so it stays crisp
     },
     render() {
-      if (composer) composer.render();
+      if (composer && !light) composer.render();
       else renderer.render(scene, camera);
     },
   };

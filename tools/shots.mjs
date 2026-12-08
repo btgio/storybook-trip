@@ -33,6 +33,8 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 await mkdir('clips', { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1194, height: 834 } });
+// Pictures are taken at full quality: this slow software renderer would otherwise trip the automatic lighter setting.
+await page.addInitScript(() => { if (!localStorage.getItem('omft.quality')) localStorage.setItem('omft.quality', 'full'); });
 const problems = [];
 page.on('console', (m) => { if (m.type() === 'error' && !/404|MIME/.test(m.text())) problems.push(m.text()); });
 page.on('response', (r) => { if (r.status() === 404 && /vendor/.test(r.url())) console.log('vendor 404:', r.url()); });
@@ -263,6 +265,63 @@ if (want('shop')) {
   console.log('after reload: pet showing', await g(() => window.__game.debug.pet.root.visible), 'gown', await g(() => localStorage.getItem('omft.gown')));
   await shot(null, null);
 }
+if (want('coaster')) {
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  const toGate = () => g(() => { const d = window.__game.debug; const ride = d.rides[3]; d.hero.root.position.set(ride.gate.x, 0, ride.gate.z + 0.4); Object.assign(d.air, { y: 0, vy: 0, grounded: true }); });
+  const rideOnce = async (level, auto, label) => {
+    await shot(null, null);
+    await toGate();
+    await page.waitForTimeout(2500);
+    await page.click('.board', { force: true });
+    await page.waitForTimeout(600);
+    if (label) await page.screenshot({ path: `clips/shot-coaster-${label}-pick.jpg`, type: 'jpeg', quality: 88 });
+    await page.click(`.levels .tile:nth-child(${level})`, { force: true });
+    await g(([a]) => { const d = window.__game.debug; d.rides[3].auto(a); d.speed = 2; }, [auto]);
+    if (label) await snap(`coaster-${label}-ride`, 14000);
+    await page.waitForFunction(() => !window.__game.debug.riding.ride, null, { timeout: 400000 });
+    await g(() => { window.__game.debug.speed = 1; });
+    await page.waitForTimeout(900);
+    if (label) await page.screenshot({ path: `clips/shot-coaster-${label}-medal.jpg`, type: 'jpeg', quality: 88 });
+    console.log(`level ${level}${auto ? ' (perfect play)' : ' (no input)'}:`, await g(() => [document.querySelector('.medal h2').textContent, document.querySelector('.medal .line').textContent, document.querySelector('.medal .extra').textContent].join(' | ')), '| saved', await g(() => localStorage.getItem('omft.coaster')));
+    await page.click('.medal .close', { force: true });
+  };
+  // Level 2 is locked at first: tapping it must not start a ride.
+  await toGate();
+  await page.waitForTimeout(2500);
+  await page.click('.board', { force: true });
+  await page.click('.levels .tile:nth-child(2)', { force: true });
+  console.log('locked level starts a ride:', await g(() => Boolean(window.__game.debug.riding.ride)));
+  await page.click('.levels .close', { force: true });
+  await rideOnce(1, false, 'one');
+  await rideOnce(2, true, 'two');
+  await rideOnce(3, true, 'three');
+  await rideOnce(1, true, null);
+  await shot([52, 9, -98], [62, 1.5, -106]);
+  await snap('coaster-golden', 1500);
+  await shot(null, null);
+  console.log('sky target after the night level (0 is day):', await g(() => window.__game.debug.sky.target));
+}
+if (want('quality')) {
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  await shot(null, null);
+  await g(() => { const d = window.__game.debug; d.hero.root.position.set(0, 0, 20); d.view.yaw = Math.PI; });
+  await snap('quality-full', 2500);
+  await page.click('.gear', { force: true });
+  await page.click('.drawing .pick[data-q="light"]', { force: true });
+  await page.evaluate(() => { const sheet = document.querySelector('.panel.open .sheet'); sheet.scrollTop = sheet.scrollHeight; });
+  await snap('quality-panel', 600);
+  await page.click('.panel.open .close', { force: true });
+  await snap('quality-light', 2500);
+  console.log('light chosen:', await g(() => JSON.stringify({ choice: window.__game.debug.quality.choice, light: window.__game.debug.quality.light, ratio: window.__game.debug.renderer.getPixelRatio() })));
+  // Auto: this renderer is slow, so it should settle on light by itself within a few stretches.
+  await page.click('.gear', { force: true });
+  await page.click('.drawing .pick[data-q="auto"]', { force: true });
+  await page.click('.panel.open .close', { force: true });
+  console.log('auto starts as:', await g(() => JSON.stringify({ light: window.__game.debug.quality.light })));
+  await page.waitForTimeout(24000);
+  console.log('auto after 24 s on a slow machine:', await g(() => JSON.stringify({ light: window.__game.debug.quality.light, found: localStorage.getItem('omft.quality.found') })));
+  await g(() => { localStorage.setItem('omft.quality', 'full'); });
+}
 if (want('jump')) {
   await shot(null, null);
   await page.evaluate(() => { const g = window.__game.debug; g.hero.root.position.set(-12.6, 0, -25); g.view.yaw = -Math.PI / 2; g.speed = 3; });
@@ -329,6 +388,7 @@ for (const [index, name] of [[0, 'carousel'], [1, 'flyers'], [2, 'teacups'], [3,
   }, index);
   await snap(`${name}-gate`, 2500);
   await page.click('.board', { force: true });
+  if (name === 'kiddie') await page.click('.levels .tile:nth-child(1)', { force: true }); // the coaster asks which level
   await snap(`${name}-1`, 5000);
   if (name === 'flyers') {
     await page.keyboard.down('ArrowUp');
@@ -373,6 +433,7 @@ for (const [index, name] of [[0, 'carousel'], [1, 'flyers'], [2, 'teacups'], [3,
   await page.evaluate(() => { const g = window.__game.debug; if (g.riding.ride.finished) g.speed = 8; else g.riding.since -= g.riding.ride.seconds - 4; });
   await page.waitForFunction(() => !window.__game.debug.riding.ride, null, { timeout: 240000 });
   await page.evaluate(() => { window.__game.debug.speed = 1; });
+  if (name === 'kiddie') await page.click('.medal .close', { force: true });
   await snap(`${name}-after`, 1500);
   console.log('toast:', await page.evaluate(() => document.querySelector('.toast').textContent), 'stamps:', await page.evaluate(() => localStorage.getItem('omft.rides')));
 }
