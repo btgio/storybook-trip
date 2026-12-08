@@ -106,6 +106,16 @@ export function createAudio() {
         while (beat + held < 3 && bar[2][beat + held] === '-') held += 1;
         bell(pitch(melody), t, 0.26, 0.9 + held * 0.6);
       }
+      if (music.parade) {
+        // The parade's drum: a thump on the first beat, a tap on the others, and a brass note under the tune.
+        if (beat === 0) {
+          tone(110, t, 0.22, 'sine', 0.34, musicGain, true);
+          tone(pitch(bar[0]) * 2, t, 0.5, 'sawtooth', 0.035, musicGain, true);
+        } else {
+          tone(1900, t, 0.05, 'square', 0.02, musicGain, true);
+          tone(330, t, 0.07, 'triangle', 0.07, musicGain, true);
+        }
+      }
       music.step += 1;
       music.nextTime += BEAT / music.tempo;
     }
@@ -131,6 +141,12 @@ export function createAudio() {
   // 1 is the usual pace; rides play the tune faster.
   function setTempo(value) {
     music.tempo = value;
+  }
+
+  // While the parade is out the tune picks up and a drum joins in.
+  function setParade(on) {
+    music.parade = on;
+    music.tempo = on ? 1.3 : 1;
   }
 
   // Ding ding: the ride is starting.
@@ -290,5 +306,5 @@ export function createAudio() {
     if (master) master.gain.value = muted ? 0 : 0.5;
   }
 
-  return { unlock, startMusic, resume, setTempo, bell: rideBell, toot, clack, jump, land, boing, coin, smash, splash, treasure, roar, stomp, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
+  return { unlock, startMusic, resume, setTempo, setParade, bell: rideBell, toot, clack, jump, land, boing, coin, smash, splash, treasure, roar, stomp, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
 }

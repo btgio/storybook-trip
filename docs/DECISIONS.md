@@ -115,6 +115,13 @@ and draws fewer pixels. Auto (the default) measures the real frame rate while pl
 and switches to Light after two slow five-second stretches in a row, remembering that
 for next time.
 
+**D-025 "More like a day at the park", with original characters.** Asked to make the game
+more Disney-like, the answer is the things a park day is made of, not the studio's own
+characters or designs (section 4 still holds): four original park friends who wave and
+sign an autograph book (six pages with the T-Rex and Cousin), a parade down Main Street
+every five minutes (or for 15 coins) with floats that toss stars, and a colour wash and
+searchlights on the castle during fireworks shows.
+
 ## Proposed
 
 (none)

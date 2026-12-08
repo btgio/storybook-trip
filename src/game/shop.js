@@ -19,6 +19,7 @@ export const TRAILS = [
 
 export const PET = { id: 'trixie', name: 'Trixie the baby dinosaur', price: 80 };
 export const SHOW = { id: 'show', name: 'Fireworks show', price: 20 };
+export const PARADE = { id: 'parade', name: 'Parade', price: 15 };
 
 // Builds the shop panel. `game` gives it what it needs:
 //   coins() -> number, spend(n), apply(kind, item), launchShow(), hasPet
@@ -133,22 +134,32 @@ export function createShop(ui, game) {
         },
       });
     }
-    // The fireworks show is bought fresh each time.
-    const show = document.createElement('button');
-    show.className = 'tile';
-    show.classList.toggle('short', game.coins() < SHOW.price);
-    show.innerHTML = `<span class="art">🎆</span><span class="name">${SHOW.name}</span><span class="tag"><span class="coin"></span>${SHOW.price}</span>`;
-    show.addEventListener('click', () => {
-      if (game.coins() < SHOW.price) {
-        const more = SHOW.price - game.coins();
-        say(`${more} more coin${more === 1 ? '' : 's'} to go for a fireworks show.`);
-        return;
-      }
-      game.spend(SHOW.price);
-      close();
-      game.launchShow();
-    });
-    fun.appendChild(show);
+    // The fireworks show and the parade are bought fresh each time.
+    const treats = [
+      { item: SHOW, art: '🎆', go: () => game.launchShow(), busy: () => false },
+      { item: PARADE, art: '🎺', go: () => game.startParade(), busy: () => game.paradeOn() },
+    ];
+    for (const { item, art, go, busy } of treats) {
+      const button = document.createElement('button');
+      button.className = 'tile';
+      button.classList.toggle('short', game.coins() < item.price);
+      button.innerHTML = `<span class="art">${art}</span><span class="name">${item.name}</span><span class="tag"><span class="coin"></span>${item.price}</span>`;
+      button.addEventListener('click', () => {
+        if (busy()) {
+          say(`The ${item.name.toLowerCase()} is already out. Go and find it!`);
+          return;
+        }
+        if (game.coins() < item.price) {
+          const more = item.price - game.coins();
+          say(`${more} more coin${more === 1 ? '' : 's'} to go for the ${item.name.toLowerCase()}.`);
+          return;
+        }
+        game.spend(item.price);
+        close();
+        go();
+      });
+      fun.appendChild(button);
+    }
   }
 
   function open() {

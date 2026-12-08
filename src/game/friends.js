@@ -1,0 +1,160 @@
+// Park friends: original characters who stand around the park, wave when
+// she comes near, and sign her autograph book. The models are from
+// Quaternius's public-domain Pirate Kit, with their swords and axes taken
+// away; the names and notes are this game's own.
+
+import * as THREE from 'three';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { PIER, SHIP, onShip } from './layout.js';
+
+const deck = onShip(1.1, -0.4);
+// `turn` is the way each one faces when nobody is near. `where` is the hint
+// shown in the book before they have signed.
+export const FRIENDS = [
+  { id: 'captain', file: 'Captain', name: 'Captain Rusty', icon: '🦜', x: deck.x, z: deck.z, y: 1.0 * SHIP.scale, turn: Math.PI / 2, height: 2.0, where: 'On the pirate ship', note: 'Fair winds, {name}! You are part of my crew now.' },
+  { id: 'sharky', file: 'Sharky', name: 'Sharky', icon: '🦈', x: PIER.from + 6.4, z: PIER.z + 2.2, y: 0, turn: 1.2, height: 2.05, where: 'By the pier at the lake', note: 'Chomp chomp, {name}! Best splash I ever saw.' },
+  { id: 'annie', file: 'Annie', name: 'Explorer Annie', icon: '🧭', x: -52.5, z: -10.5, y: 0, turn: 0.9, height: 1.85, where: 'In Adventureland', note: 'Keep exploring, {name}. The best treasure is round the next corner.' },
+  { id: 'minstrel', file: 'Minstrel', name: 'Max the Minstrel', icon: '🎵', x: -7.6, z: -19.6, y: 0, turn: 2.5, height: 1.9, where: 'On the square by the castle', note: 'A song for {name}: la la la, what a magical day!' },
+];
+// Two more pages are signed by friends who are already in the park.
+export const EXTRA_PAGES = [
+  { id: 'rexy', name: 'Rexy the T-Rex', icon: '🦖', where: 'Ride the T-Rex in Frontierland', note: 'ROAR! (That means: {name} is my favourite rider.)', paw: true },
+  { id: 'cousin', name: 'Cousin', icon: '🍦', where: "Get a treat at Cousin's Cart", note: 'Merry Christmas, {name}! Love from your Cousin.' },
+];
+export const PAGES = [...FRIENDS, ...EXTRA_PAGES];
+
+export async function createFriends(scene, loader, base, solid) {
+  const list = [];
+  for (const spec of FRIENDS) {
+    let gltf = null;
+    try {
+      gltf = await loader.loadAsync(`${base}/kit/friends/${spec.file}.glb`);
+    } catch {
+      continue; // the park works without them
+    }
+    const model = SkeletonUtils.clone(gltf.scene);
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.frustumCulled = false;
+    });
+    const box = new THREE.Box3().setFromObject(model);
+    model.scale.setScalar(spec.height / (box.max.y - box.min.y));
+    const root = new THREE.Group();
+    root.add(model);
+    root.position.set(spec.x, spec.y, spec.z);
+    root.rotation.y = spec.turn;
+    scene.add(root);
+    if (solid) solid(spec.x, spec.z, 0.55);
+
+    const mixer = new THREE.AnimationMixer(model);
+    const clip = (name) => gltf.animations.find((c) => c.name === name || c.name.endsWith(`|${name}`));
+    const actions = {};
+    for (const name of ['Idle', 'Wave', 'Yes']) {
+      const found = clip(name);
+      if (!found) continue;
+      actions[name] = mixer.clipAction(found);
+      actions[name].play();
+      actions[name].setEffectiveWeight(name === 'Idle' ? 1 : 0);
+    }
+    list.push({ ...spec, root, mixer, actions, heading: spec.turn, wave: 0, yes: 0, hop: 0 });
+  }
+
+  return {
+    list,
+    // A happy nod and a hop when she collects the autograph.
+    greet(friend) {
+      friend.yes = 1.6;
+      friend.hop = 1;
+    },
+    update(dt, hx, hz) {
+      for (const friend of list) {
+        const dx = hx - friend.x;
+        const dz = hz - friend.z;
+        const gap = Math.hypot(dx, dz);
+        const near = gap < 11;
+        // Turn to face her when she is near; back to the usual pose otherwise.
+        const want = near ? Math.atan2(dx, dz) : friend.turn;
+        let diff = want - friend.heading;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        friend.heading += diff * Math.min(1, dt * 5);
+        friend.root.rotation.y = friend.heading;
+        friend.yes = Math.max(0, friend.yes - dt);
+        friend.wave += ((near && friend.yes <= 0 ? 1 : 0) - friend.wave) * Math.min(1, dt * 6);
+        const yes = friend.yes > 0 ? 1 : 0;
+        if (friend.actions.Yes) friend.actions.Yes.setEffectiveWeight(yes);
+        if (friend.actions.Wave) friend.actions.Wave.setEffectiveWeight(friend.wave * (1 - yes));
+        if (friend.actions.Idle) friend.actions.Idle.setEffectiveWeight((1 - friend.wave) * (1 - yes));
+        friend.hop = Math.max(0, friend.hop - dt * 1.5);
+        friend.root.position.y = friend.y + Math.abs(Math.sin(friend.hop * Math.PI * 2)) * 0.4 * friend.hop;
+        if (gap < 60) friend.mixer.update(dt); // no need to animate them from across the park
+      }
+    },
+  };
+}
+
+// ---- the autograph book ----
+// `game` gives it: name (who the book belongs to), onComplete().
+// Returns { sign(id) -> true if it is a new page, open(), count() }.
+export function createBook(ui, pill, game) {
+  const signed = new Set();
+  try {
+    for (const id of JSON.parse(localStorage.getItem('omft.autographs')) || []) signed.add(id);
+  } catch {
+    // start with an empty book
+  }
+  const text = (page) => page.note.replace('{name}', game.name);
+  const panel = document.createElement('div');
+  panel.className = 'panel book';
+  panel.innerHTML = '<div class="sheet"><div class="shophead"><h2>📖 Autograph book</h2><button class="round close" aria-label="Back to the park">✕</button></div><div class="pages"></div></div>';
+  ui.appendChild(panel);
+  const card = document.createElement('div');
+  card.className = 'panel autograph';
+  card.innerHTML = '<div class="sheet"><div class="who"></div><div class="note"></div><div class="sig"></div><div class="foot"><button class="wide close">Thank you!</button></div></div>';
+  ui.appendChild(card);
+  const close = (el) => el.classList.remove('open');
+  panel.querySelector('.close').addEventListener('click', () => close(panel));
+  card.querySelector('.close').addEventListener('click', () => close(card));
+  panel.addEventListener('click', (event) => {
+    if (event.target === panel) close(panel);
+  });
+
+  const signature = (page) => (page.paw ? '<span class="paw">🐾</span>' : page.name);
+  function refresh() {
+    pill.querySelector('.n').textContent = `${signed.size} / ${PAGES.length}`;
+    const pages = panel.querySelector('.pages');
+    pages.textContent = '';
+    for (const page of PAGES) {
+      const el = document.createElement('div');
+      const has = signed.has(page.id);
+      el.className = `page${has ? ' signed' : ''}`;
+      el.innerHTML = has
+        ? `<span class="icon">${page.icon}</span><span class="note">${text(page)}</span><span class="sig">${signature(page)}</span>`
+        : `<span class="icon unknown">?</span><span class="note">${page.where}</span><span class="sig blank">not signed yet</span>`;
+      pages.appendChild(el);
+    }
+  }
+  refresh();
+  pill.addEventListener('click', () => {
+    refresh();
+    panel.classList.add('open');
+  });
+
+  return {
+    count: () => signed.size,
+    has: (id) => signed.has(id),
+    sign(id) {
+      const page = PAGES.find((p) => p.id === id);
+      if (!page || signed.has(id)) return false;
+      signed.add(id);
+      localStorage.setItem('omft.autographs', JSON.stringify([...signed]));
+      refresh();
+      card.querySelector('.who').textContent = `${page.icon} ${page.name} signed your book!`;
+      card.querySelector('.note').textContent = text(page);
+      card.querySelector('.sig').innerHTML = signature(page);
+      card.classList.add('open');
+      if (signed.size === PAGES.length) game.onComplete();
+      return true;
+    },
+  };
+}

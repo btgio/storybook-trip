@@ -14,7 +14,9 @@ import { glowUniforms, makeGlow, makeSparkles } from './glow.js';
 import { createInput } from './input.js';
 import { createLooks } from './looks.js';
 import { LOOKS, makePerson } from './people.js';
+import { createParade } from './parade.js';
 import { createPet } from './pet.js';
+import { createBook, createFriends } from './friends.js';
 import { buildPlayground } from './playground.js';
 import { createCarousel } from './rides/carousel.js';
 import { createFlyers } from './rides/flyers.js';
@@ -241,6 +243,30 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   let nextRocket = 0;
   let showArmed = false;
   let showRestore = null; // the sky to go back to after a show bought in the prize shop
+  // During a fireworks show the castle is washed in colour and searchlights sweep the sky.
+  const castleShow = { level: 0, wash: makeGlow(14, { strength: 0 }), beams: [] };
+  {
+    const spots = [[0, 9, 7], [-9, 7, 6], [9, 7, 6], [-16, 6, 4], [16, 6, 4], [0, 19, 3], [-7, 15, 3], [7, 15, 3], [0, 28, 1], [-13, 12, 2], [13, 12, 2], [0, 4, 9], [-5, 23, 2], [5, 23, 2]];
+    spots.forEach(([x, y, z], i) => {
+      castleShow.wash.position.setXYZ(i, CASTLE.x + x, y, CASTLE.z + z);
+      castleShow.wash.size.setX(i, 15 - y * 0.2);
+      castleShow.wash.phase.setX(i, i * 0.13);
+    });
+    scene.add(castleShow.wash.points);
+    const beamGeo = new THREE.ConeGeometry(4.5, 80, 18, 1, true);
+    beamGeo.rotateX(Math.PI);
+    beamGeo.translate(0, 40, 0);
+    for (const [x, tone, phase] of [[-22, '#ff7ac8', 0], [-9, '#7ad0ff', 1.7], [9, '#ffe07a', 3.1], [22, '#b98cff', 4.4]]) {
+      const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: tone, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      beam.position.set(CASTLE.x + x, 0, CASTLE.z - 8);
+      beam.visible = false;
+      beam.renderOrder = 4;
+      scene.add(beam);
+      castleShow.beams.push({ beam, phase });
+    }
+  }
+  const WASH = [new THREE.Color('#ff5fb0'), new THREE.Color('#5fb4ff'), new THREE.Color('#ffd25f'), new THREE.Color('#a77bff')];
+  const washTone = new THREE.Color();
 
   function burst(x, y, z, count, { speed = 3, size = 0.36, span = 0.9, up = 1.5, color = null } = {}) {
     for (let i = 0; i < count; i += 1) {
@@ -297,6 +323,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     <div class="pill keys"><span class="star">★</span><span class="count"></span></div>
     <button class="pill coins" aria-label="Prize shop"><span class="coin"></span><span class="n"></span><span class="bag">🛍️</span></button>
     <div class="pill stamps"><span class="ticket">🎟</span><span class="rides"></span></div>
+    <button class="pill book" aria-label="Autograph book"><span class="ticket">📖</span><span class="n"></span></button>
     <button class="jump" aria-label="Jump"><span>⬆</span></button>
     <button class="board"></button>
     <div class="score"></div>
@@ -399,9 +426,11 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   // ---- the wand ----
   let wandReady = 0;
   let time = 0;
+  let wandTapped = false; // true for the one frame after the wand is waved in the park
   hud.querySelector('.wand').addEventListener('click', () => {
     audio.unlock();
     if (time < wandReady) return;
+    wandTapped = !riding.ride;
     if (riding.ride) {
       // On a ride the wand is the ride's button.
       wandReady = time + 0.25;
@@ -447,6 +476,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         }
       }
     },
+    startParade: () => startParade(true),
+    paradeOn: () => parade.isOn(),
     launchShow: () => {
       // The sky goes dark for the show and comes back to how it was afterwards.
       audio.unlock();
@@ -716,11 +747,61 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     people.forEach((person) => person.cheer());
     others[2].cheer();
     toast(`Cousin gave you ${TREATS[pick]}  (${treats.size} of ${TREATS.length} treats)`, 4);
+    setTimeout(() => autograph('cousin'), 1800);
     boardEl.classList.remove('show');
     riding.near = null;
   }
-  // Places where a big button appears: each ride's gate, and the cart.
+  // ---- the Storybook Parade down Main Street ----
+  const parade = await createParade(scene, loader, MODELS);
+  world.colliders.push(...parade.blocks());
+  let nextParade = 75; // seconds of play until the first one; then every five minutes
+  let playClock = 0;
+  function startParade(asked) {
+    if (!parade.start()) return false;
+    audio.setParade(true);
+    audio.fanfare();
+    toast(asked ? '🎺 Here comes the Storybook Parade! Find it on Main Street.' : '🎺 The Storybook Parade is coming down Main Street!', 6);
+    return true;
+  }
+
+  // ---- park friends and the autograph book ----
+  const friends = await createFriends(scene, loader, MODELS, (x, z, r) => world.colliders.push({ x, z, r }));
+  const book = createBook(ui, hud.querySelector('.pill.book'), {
+    name: FAMILY[0].name,
+    onComplete: () => {
+      setTimeout(() => {
+        addCoins(30);
+        audio.fanfare();
+        toast('Your autograph book is full!  +30 coins', 5);
+      }, 2500);
+    },
+  });
+  // A page signed: a little celebration, and five coins the first time.
+  function autograph(id) {
+    if (!book.sign(id)) return false;
+    addCoins(5);
+    audio.treasure();
+    people.forEach((person) => person.cheer());
+    const hp = hero.root.position;
+    burst(hp.x, 1.6, hp.z, 30, { speed: 3.5, size: 0.36, span: 1 });
+    return true;
+  }
+  function meetFriend(friend) {
+    if (mode.name !== 'play') return;
+    audio.unlock();
+    friends.greet(friend);
+    if (!autograph(friend.id)) {
+      hero.cheer();
+      audio.chime(3);
+      toast(`${friend.icon} ${friend.name} is happy to see you again!`, 3);
+    }
+    friend.rest = time + 4;
+    boardEl.classList.remove('show');
+    riding.near = null;
+  }
+  // Places where a big button appears: each ride's gate, the cart, and each friend.
   const stops = [
+    ...friends.list.map((friend) => ({ x: friend.x, z: friend.z, y: friend.y, reach: 3, label: `✍️ Meet ${friend.name}`, go: () => meetFriend(friend), ready: () => time >= (friend.rest || 0) })),
     ...rides.map((ride) => ({ x: ride.gate.x, z: ride.gate.z, reach: 3, label: `${ride.icon} Ride!`, go: () => (ride.levels ? chooseLevel(ride) : startRide(ride)) })),
     { x: CART_STOP.x, z: CART_STOP.z, reach: 3, label: '🍦 Get a treat!', go: getTreat, ready: () => time >= treatReady },
   ];
@@ -798,6 +879,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     audio.roar();
     dino.roar();
     burst(hero.root.position.x, 3, hero.root.position.z, 40, { speed: 5, size: 0.4, span: 1 });
+    setTimeout(() => autograph('rexy'), 1500);
     toast('🦖 You are riding the T-Rex! Jump to stomp. Tap the wand to ROAR!', 6);
     riding.near = null;
   }
@@ -1148,7 +1230,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     } else if (playing) {
       const near = rider.on
         ? offStop
-        : stops.find((stop) => Math.hypot(hp.x - stop.x, hp.z - stop.z) < stop.reach && (!stop.ready || stop.ready())) || null;
+        : stops.find((stop) => Math.hypot(hp.x - stop.x, hp.z - stop.z) < stop.reach && Math.abs(air.y - (stop.y || 0)) < 1.5 && (!stop.ready || stop.ready())) || null;
       if (near !== riding.near) {
         riding.near = near;
         boardEl.classList.toggle('show', Boolean(near));
@@ -1158,6 +1240,33 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       if (near && move.action) near.go();
     }
     treatPopup.update(dt);
+    friends.update(dt, hp.x, hp.z);
+    // The parade: it sets off by itself now and then, never in the middle of a ride.
+    if (playing && !riding.ride) {
+      playClock += dt;
+      if (!parade.isOn() && playClock >= nextParade) {
+        nextParade = playClock + 300;
+        startParade(false);
+      }
+    }
+    if (parade.isOn()) {
+      const result = parade.update(dt, hp, playing && !riding.ride && wandTapped);
+      if (result && result.toss && playing && !riding.ride) {
+        // A star flies from the float to her: one coin each.
+        const { x, y, z } = result.toss;
+        for (let i = 0; i < 8; i += 1) {
+          const k = i / 8;
+          sparkles.emit(x + (hp.x - x) * k, y + (air.y + 1.2 - y) * k + Math.sin(k * Math.PI) * 1.6, z + (hp.z - z) * k, { vy: 0.4, color: SPARK_TONES[1], span: 0.5 + k * 0.3, size: 0.42 - k * 0.12, drag: 1, gravity: 0 });
+        }
+        addCoins(1);
+        audio.chime(parade.caught() % 8);
+      }
+      if (result && result.ended) {
+        audio.setParade(false);
+        if (parade.caught() > 0) toast(`The parade waved goodbye. You caught ${parade.caught()} stars!`, 4);
+      }
+    }
+    wandTapped = false;
 
     // The grandparents and Cousin turn to watch her and wave when she is close.
     for (const person of others) {
@@ -1217,6 +1326,29 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       const step = dt * (mode.name === 'intro' ? 0.4 : 0.5);
       sky.level = sky.level < sky.target ? Math.min(sky.target, sky.level + step) : Math.max(sky.target, sky.level - step);
       applyNight(sky.level);
+    }
+    {
+      const showing = time < showUntil && sky.level > 0.5 ? 1 : 0;
+      castleShow.level += (showing - castleShow.level) * Math.min(1, dt * 1.5);
+      const k = castleShow.level;
+      const on = k > 0.01;
+      castleShow.wash.setStrength(k * 0.5);
+      if (on) {
+        // The colours drift round the castle.
+        const count = castleShow.wash.color.count;
+        for (let i = 0; i < count; i += 1) {
+          const at = (time * 0.35 + i * 0.21) % WASH.length;
+          washTone.copy(WASH[Math.floor(at)]).lerp(WASH[(Math.floor(at) + 1) % WASH.length], at % 1);
+          castleShow.wash.color.setXYZ(i, washTone.r, washTone.g, washTone.b);
+        }
+        castleShow.wash.color.needsUpdate = true;
+      }
+      for (const { beam, phase } of castleShow.beams) {
+        beam.visible = on;
+        beam.material.opacity = k * 0.09;
+        beam.rotation.z = Math.sin(time * 0.5 + phase) * 0.55;
+        beam.rotation.x = -0.25 + Math.sin(time * 0.37 + phase * 2) * 0.2;
+      }
     }
     if (showRestore !== null && time > showUntil + 2) {
       sky.target = showRestore;
@@ -1332,6 +1464,10 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     debug: Object.assign(debug, {
       sky,
       quality,
+      parade,
+      startParade,
+      friends,
+      book,
       shop,
       clock: () => ({ time, showUntil, showRestore }),
       pet,

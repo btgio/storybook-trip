@@ -747,3 +747,110 @@ body {
   font-size: 17px;
   color: #7a675c;
 }
+
+/* ---- park friends: the autograph book ---- */
+.hud .pill.book {
+  top: calc(228px + env(safe-area-inset-top));
+  font-size: 26px;
+  padding: 8px 20px 8px 14px;
+  pointer-events: auto;
+  border: 0;
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.book .sheet {
+  width: min(860px, 94vw);
+}
+.book .pages {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-top: 14px;
+}
+.book .page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 190px;
+  padding: 14px 12px;
+  border-radius: 18px;
+  background: #fffdf6;
+  border: 2px dashed #e6d6b0;
+  text-align: center;
+}
+.book .page.signed {
+  border: 2px solid #f0d58a;
+  background: linear-gradient(#fffef9, #fff6dd);
+}
+.book .page .icon {
+  font-size: 44px;
+  line-height: 50px;
+}
+.book .page .icon.unknown {
+  width: 50px;
+  border-radius: 50%;
+  background: #efe6d2;
+  color: #b3a389;
+  font-weight: 700;
+  font-size: 32px;
+}
+.book .page .note {
+  font-size: 16px;
+  line-height: 1.3;
+  color: #7a675c;
+}
+.book .sig,
+.autograph .sig {
+  font-family: 'Snell Roundhand', 'Savoye LET', 'Bradley Hand', 'Apple Chancery', cursive;
+  font-weight: 700;
+  color: #2f4b9a;
+  rotate: -4deg;
+}
+.book .page .sig {
+  margin-top: auto;
+  font-size: 28px;
+}
+.book .page .sig.blank {
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 400;
+  color: #b3a389;
+  rotate: 0deg;
+}
+.book .paw,
+.autograph .paw {
+  font-size: 1.5em;
+}
+.autograph .sheet {
+  width: min(560px, 90vw);
+  text-align: center;
+  background: linear-gradient(#fffef9, #fff3d2);
+}
+.autograph .who {
+  font-size: 26px;
+  font-weight: 700;
+}
+.autograph .note {
+  margin-top: 14px;
+  font-size: 22px;
+  line-height: 1.35;
+  color: #5c4a40;
+}
+.autograph .sig {
+  margin: 18px 0 6px;
+  font-size: 64px;
+  line-height: 1.1;
+  animation: sign-in 0.9s ease-out;
+}
+.autograph .foot {
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
+}
+@keyframes sign-in {
+  from { opacity: 0; clip-path: inset(0 100% 0 0); }
+  to { opacity: 1; clip-path: inset(0 0 0 0); }
+}

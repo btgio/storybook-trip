@@ -322,6 +322,72 @@ if (want('quality')) {
   console.log('auto after 24 s on a slow machine:', await g(() => JSON.stringify({ light: window.__game.debug.quality.light, found: localStorage.getItem('omft.quality.found') })));
   await g(() => { localStorage.setItem('omft.quality', 'full'); });
 }
+if (want('friends')) {
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  await shot(null, null);
+  const list = await g(() => window.__game.debug.friends.list.map((f) => ({ id: f.id, name: f.name, x: f.x, y: f.y, z: f.z })));
+  console.log('friends loaded:', list.map((f) => f.id).join(', '));
+  console.log('friends standing in something:', await g(() => { const d = window.__game.debug; return JSON.stringify(d.friends.list.flatMap((f) => d.world.colliders.filter((o) => o.top === undefined && Math.hypot(f.x - o.x, f.z - o.z) > 0.01 && Math.hypot(f.x - o.x, f.z - o.z) < o.r + 0.5).map((o) => [f.id, 'near', +o.x.toFixed(1), +o.z.toFixed(1), o.r]))); }));
+  for (const f of list) {
+    await g(([x, y, z]) => { const d = window.__game.debug; d.hero.root.position.set(x + 1.6, y, z + 1.9); Object.assign(d.air, { y, vy: 0, grounded: true }); d.view.yaw = Math.atan2(-1.6, -1.9); }, [f.x, f.y, f.z]);
+    await shot([f.x + 3.6, f.y + 2.1, f.z + 5.2], [f.x + 0.4, f.y + 1.2, f.z + 0.4]);
+    await snap(`friend-${f.id}`, 3500);
+    await shot(null, null);
+    await page.waitForTimeout(400);
+    console.log(f.id, 'button:', await g(() => document.querySelector('.board').classList.contains('show') ? document.querySelector('.board').textContent : 'none'));
+    await page.click('.board', { force: true });
+    await page.waitForTimeout(1200);
+    if (f.id === 'captain') await page.screenshot({ path: 'clips/shot-friend-card.jpg', type: 'jpeg', quality: 88 });
+    await page.click('.autograph .close', { force: true });
+  }
+  await page.click('.pill.book', { force: true });
+  await snap('friend-book', 700);
+  console.log('book:', await g(() => localStorage.getItem('omft.autographs')), 'coins', await g(() => localStorage.getItem('omft.coins')));
+  await page.click('.book .close', { force: true });
+}
+if (want('parade')) {
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  await shot(null, null);
+  await g(() => { const d = window.__game.debug; d.hero.root.position.set(4.6, 0, 26); Object.assign(d.air, { y: 0, vy: 0, grounded: true }); d.view.yaw = Math.PI; d.startParade(true); d.parade.advance(34); });
+  await page.waitForTimeout(3000);
+  console.log('parade units at z:', await g(() => window.__game.debug.parade.units.map((u) => +u.z.toFixed(1)).join(', ')));
+  const lead = await g(() => window.__game.debug.parade.units[1].z);
+  await shot([6.5, 3.2, lead + 13], [0, 1.8, lead - 6]);
+  await snap('parade-front', 1200);
+  await shot([9, 2.4, lead - 8], [0, 1.6, lead - 10]);
+  await snap('parade-side', 1200);
+  await shot([-7, 5, lead - 26], [0, 1.5, lead - 34]);
+  await snap('parade-back', 1200);
+  await night(1);
+  await shot([6.5, 3.2, lead + 13], [0, 1.8, lead - 6]);
+  await snap('parade-night', 2500);
+  await night(0);
+  await shot(null, null);
+  // Stand beside it and catch stars.
+  const before = await g(() => Number(localStorage.getItem('omft.coins') || 0));
+  await g(() => { const d = window.__game.debug; const z = d.parade.units[1].z; d.hero.root.position.set(4.2, 0, z + 1); d.view.yaw = -Math.PI / 2; });
+  await snap('parade-catch', 6000);
+  console.log('stars caught:', await g(() => window.__game.debug.parade.caught()), 'coins', before, '->', await g(() => localStorage.getItem('omft.coins')));
+  await g(() => { window.__game.debug.speed = 8; });
+  await page.waitForFunction(() => !window.__game.debug.parade.isOn(), null, { timeout: 240000 });
+  await g(() => { window.__game.debug.speed = 1; });
+  console.log('parade over; toast:', await g(() => document.querySelector('.toast').textContent));
+}
+if (want('show')) {
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  await g(() => { const d = window.__game.debug; d.hero.root.position.set(0, 0, 4); Object.assign(d.air, { y: 0, vy: 0, grounded: true }); d.view.yaw = Math.PI; d.addCoins(40); });
+  await night(1);
+  await page.click('.pill.coins', { force: true });
+  await page.click('.shop .fun .tile:nth-last-child(2)', { force: true });
+  await g(() => { window.__game.debug.speed = 3; });
+  await shot([0, 5, 6], [0, 15, -52]);
+  await snap('show-castle', 9000);
+  await snap('show-castle2', 5000);
+  await shot(null, null);
+  await snap('show-play', 3000);
+  await g(() => { window.__game.debug.speed = 1; });
+  await night(0);
+}
 if (want('jump')) {
   await shot(null, null);
   await page.evaluate(() => { const g = window.__game.debug; g.hero.root.position.set(-12.6, 0, -25); g.view.yaw = -Math.PI / 2; g.speed = 3; });
