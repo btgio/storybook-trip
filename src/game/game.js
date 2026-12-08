@@ -9,13 +9,14 @@ import { createAudio } from './audio.js';
 import { CART_STOP, COUSIN_SPOT, TREATS, buildCart, makeTreatPopup } from './cart.js';
 import { createCoins } from './coins.js';
 import { createDino } from './dino.js';
-import { adjustFace, faceStore, pickPhoto } from './faces.js';
+import { adjustFace, faceStore, mediaStore, pickPhoto } from './faces.js';
 import { glowUniforms, makeGlow, makeSparkles } from './glow.js';
 import { createInput } from './input.js';
 import { createLooks } from './looks.js';
 import { LOOKS, makePerson } from './people.js';
 import { createParade } from './parade.js';
 import { createPet } from './pet.js';
+import { createPrologue } from './prologue.js';
 import { createRaptors } from './raptors.js';
 import { createBook, createFriends } from './friends.js';
 import { buildPlayground } from './playground.js';
@@ -26,7 +27,7 @@ import { createTeacups } from './rides/teacups.js';
 import { starGeometry } from './shapes.js';
 import { createShop } from './shop.js';
 import { loadSlot } from './slots.js';
-import { SHIP, onShip } from './layout.js';
+import { HOME, SHIP, onShip } from './layout.js';
 import { clamp, lerp, smooth, turnToward } from './util.js';
 import { BOUNDS, CASTLE, PLAZA, buildWorld } from './world.js';
 
@@ -514,6 +515,12 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       <h2>For grown-ups: family faces</h2>
       <p>Pick a photo for each person, then fit the whole head inside the outline. A clear, front-on photo works best. Photos stay on this iPad and are never sent anywhere.</p>
       <div class="rows"></div>
+      <div class="drawing storyvideo">
+        <span class="label">Story video</span>
+        <button class="wide choose-video">Choose video</button>
+        <button class="wide remove-video">No video</button>
+        <span class="now video-now"></span>
+      </div>
       <div class="drawing">
         <span class="label">Drawing</span>
         <button class="wide pick" data-q="auto">Auto</button>
@@ -563,6 +570,30 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       await person.setFace(null);
     });
     rows.appendChild(row);
+  }
+  // The "best day" video that plays when she opens the hotel room door in the story.
+  {
+    const now = panel.querySelector('.video-now');
+    const show = async () => {
+      const blob = await mediaStore.get('bestday');
+      now.textContent = blob ? `A video is saved on this iPad (${(blob.size / 1048576).toFixed(1)} MB). It plays when she opens her hotel room door in the story.` : 'No video yet. Choose the one where she says it was the best day of her life. It stays on this iPad and is never sent anywhere.';
+    };
+    panel.querySelector('.choose-video').addEventListener('click', async () => {
+      const file = await pickPhoto('video/*');
+      if (!file) return;
+      now.textContent = 'Saving the video…';
+      try {
+        await mediaStore.set('bestday', file);
+        await show();
+      } catch (error) {
+        now.textContent = `That video could not be saved (${error && error.message ? String(error.message).slice(0, 80) : 'unknown'}). A shorter one may work.`;
+      }
+    });
+    panel.querySelector('.remove-video').addEventListener('click', async () => {
+      await mediaStore.remove('bestday');
+      await show();
+    });
+    show();
   }
   showQuality = () => {
     panel.querySelectorAll('.drawing .pick').forEach((button) => button.classList.toggle('on', button.dataset.q === quality.choice));
@@ -753,6 +784,69 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     boardEl.classList.remove('show');
     riding.near = null;
   }
+  // ---- the story before the park ----
+  let activeBounds = BOUNDS; // where she can walk: the park, or one of the story's sets
+  // Puts the whole family somewhere, facing `yaw`, with the camera behind them.
+  function teleport(x, z, yaw) {
+    people.forEach((person, i) => {
+      const side = [0, -1.1, 1.1, 0][i] || 0;
+      const back = [0, 0.9, 0.9, 1.8][i] || 0;
+      person.root.position.set(x - Math.sin(yaw) * back + Math.cos(yaw) * side, 0, z - Math.cos(yaw) * back - Math.sin(yaw) * side);
+      person.heading = yaw;
+      person.root.rotation.y = yaw;
+      person.ground = 0;
+    });
+    Object.assign(air, { y: 0, vy: 0, grounded: true });
+    trail.length = 0;
+    for (let i = 0; i < 60; i += 1) trail.push({ x: x - Math.sin(yaw) * i * 0.2, z: z - Math.cos(yaw) * i * 0.2, y: 0 });
+    view.yaw = yaw;
+    if (pet && pet.root.visible) pet.root.position.set(x + 1.6, 0, z - Math.cos(yaw) * 3);
+    cameraSnap = true;
+  }
+  let cameraSnap = false;
+  const story = createPrologue({
+    ui,
+    audio,
+    names: { hero: FAMILY[0].name, sister: FAMILY[3].name, grandma: OTHERS[0].name, grandpa: OTHERS[1].name },
+    teleport,
+    setBounds: (box) => {
+      activeBounds = box || BOUNDS;
+    },
+    setSky: (k) => {
+      sky.target = k;
+      showSky();
+    },
+    marker: (on) => {
+      if (world.sets.marker) world.sets.marker.visible = on;
+    },
+    // Anya and Peepaw wait at home for the goodbye, then go back to their usual spots.
+    placeFolks: (atHome) => {
+      [others[0], others[1]].forEach((person, i) => {
+        const spec = OTHERS[i];
+        const x = atHome ? HOME.folks.x + (i ? 1.5 : -1.5) : spec.x;
+        const z = atHome ? HOME.folks.z : spec.z;
+        person.root.position.set(x, 0, z);
+        person.home = atHome ? 0 : spec.yaw;
+        person.root.rotation.y = person.home;
+      });
+    },
+    hearts: (x, z) => {
+      burst(x, 2, z, 46, { speed: 3.6, size: 0.42, span: 1.4, up: 2.2, color: new THREE.Color('#ff6fa8') });
+    },
+    cheer: () => {
+      people.forEach((person) => person.cheer());
+      others[0].cheer();
+      others[1].cheer();
+    },
+    getFace: (id) => faceStore.get(id),
+    getVideo: () => mediaStore.get('bestday'),
+    onFinish: () => {
+      teleport(start.x, start.z, Math.PI);
+      audio.fanfare();
+      toast('Good morning! Welcome to the Magic Kingdom.', 5);
+    },
+  });
+
   // ---- the Storybook Parade down Main Street ----
   const parade = await createParade(scene, loader, MODELS);
   world.colliders.push(...parade.blocks());
@@ -801,8 +895,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     boardEl.classList.remove('show');
     riding.near = null;
   }
-  // Places where a big button appears: each ride's gate, the cart, and each friend.
+  // Places where a big button appears: each ride's gate, the cart, each friend, and the story's two.
   const stops = [
+    ...story.stops(),
     ...friends.list.map((friend) => ({ x: friend.x, z: friend.z, y: friend.y, reach: 3, label: `✍️ Meet ${friend.name}`, go: () => meetFriend(friend), ready: () => time >= (friend.rest || 0) })),
     ...rides.map((ride) => ({ x: ride.gate.x, z: ride.gate.z, reach: 3, label: `${ride.icon} Ride!`, go: () => (ride.levels ? chooseLevel(ride) : startRide(ride)) })),
     { x: CART_STOP.x, z: CART_STOP.z, reach: 3, label: '🍦 Get a treat!', go: getTreat, ready: () => time >= treatReady },
@@ -953,13 +1048,26 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       <div class="small">Our Magical</div>
       <div class="big">Family Trip</div>
     </div>
-    <button class="play">Play</button>`;
+    <button class="play">Play</button>
+    <button class="again">📖 Watch the story again</button>`;
   ui.appendChild(title);
   const introFrom = { position: new THREE.Vector3(), look: new THREE.Vector3() };
-  function startPlaying() {
+  title.querySelector('.again').classList.toggle('show', story.seen());
+  title.querySelector('.again').addEventListener('click', () => startPlaying(true));
+  function startPlaying(withStory) {
     if (mode.name !== 'title') return;
     audio.unlock();
     audio.startMusic();
+    if (withStory === true || !story.seen()) {
+      // The first time (or when asked), the trip starts at home with the story.
+      mode.name = 'play';
+      mode.since = time;
+      title.classList.add('gone');
+      setTimeout(() => title.remove(), 900);
+      hud.classList.remove('hidden');
+      story.begin();
+      return;
+    }
     audio.fanfare();
     mode.name = 'intro';
     mode.since = time;
@@ -971,9 +1079,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     setTimeout(() => title.remove(), 900);
     hud.classList.remove('hidden');
   }
-  title.querySelector('.play').addEventListener('click', startPlaying);
+  title.querySelector('.play').addEventListener('click', () => startPlaying(false));
   window.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' || event.key === ' ') startPlaying();
+    if (event.key === 'Enter' || event.key === ' ') startPlaying(false);
   });
   showSky();
 
@@ -1000,8 +1108,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         position.z = c.z + (dz / d) * min;
       }
     }
-    position.x = clamp(position.x, BOUNDS.xMin, BOUNDS.xMax);
-    position.z = clamp(position.z, BOUNDS.zMin, BOUNDS.zMax);
+    position.x = clamp(position.x, activeBounds.xMin, activeBounds.xMax);
+    position.z = clamp(position.z, activeBounds.zMin, activeBounds.zMax);
   }
 
   function update(dt) {
@@ -1265,7 +1373,12 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     treatPopup.update(dt);
     friends.update(dt, hp.x, hp.z);
     // The parade: it sets off by itself now and then, never in the middle of a ride.
-    if (playing && !riding.ride) {
+    story.update(dt);
+    if (world.sets.marker && world.sets.marker.visible) {
+      world.sets.marker.rotation.y = time * 2;
+      world.sets.marker.position.y = 3.4 + Math.sin(time * 2.4) * 0.2;
+    }
+    if (playing && !riding.ride && !story.active()) {
       playClock += dt;
       if (!parade.isOn() && playClock >= nextParade) {
         nextParade = playClock + 300;
@@ -1447,6 +1560,11 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         mode.name = 'play';
         mode.since = time;
       }
+    } else if (cameraSnap) {
+      // After a jump to somewhere new the camera goes straight there.
+      cameraSnap = false;
+      camera.position.copy(wantPosition);
+      look.copy(wantLook);
     } else {
       camera.position.x = lerp(camera.position.x, wantPosition.x, Math.min(1, dt * 6));
       camera.position.z = lerp(camera.position.z, wantPosition.z, Math.min(1, dt * 6));
@@ -1487,6 +1605,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     debug: Object.assign(debug, {
       sky,
       quality,
+      story,
+      teleport,
       raptors,
       parade,
       startParade,
@@ -1505,6 +1625,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         showSky();
       },
       skipIntro: () => {
+        localStorage.setItem('omft.story', '1'); // tests go straight to the park
         startPlaying();
         mode.name = 'play';
       },

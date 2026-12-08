@@ -122,6 +122,18 @@ sign an autograph book (six pages with the T-Rex and Cousin), a parade down Main
 every five minutes (or for 15 coins) with floats that toss stars, and a colour wash and
 searchlights on the castle during fireworks shows.
 
+**D-026 The story before the park.** The first time the game is played (and whenever
+"Watch the story again" is tapped) it opens with four beats: a goodbye hug with Anya and
+Peepaw at home, a one-minute peekaboo game on the flight to keep her little sister
+happy, arriving at the hotel, and opening her room door, which plays her own "best day"
+video. The video is chosen in the grown-ups' panel and stored only on that iPad, like
+the photos; without one the door opens on a card. The story can be skipped at any
+point and nothing in it can be failed. The home and hotel sets stand far outside the
+park. The hotel is an original building; its real name is on a plain sign only.
+
+**D-027 Raptors for the family.** While Marella rides the T-Rex, Mama, Papa and Nae Nae
+each ride a raptor sized to them.
+
 ## Proposed
 
 (none)

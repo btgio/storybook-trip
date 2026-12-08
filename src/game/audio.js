@@ -138,6 +138,11 @@ export function createAudio() {
     if (music.on) music.nextTime = context.currentTime + 0.15;
   }
 
+  // Everything goes quiet (while her own video plays); resume() brings it back.
+  function pause() {
+    if (context && context.state === 'running') context.suspend();
+  }
+
   // 1 is the usual pace; rides play the tune faster.
   function setTempo(value) {
     music.tempo = value;
@@ -306,5 +311,5 @@ export function createAudio() {
     if (master) master.gain.value = muted ? 0 : 0.5;
   }
 
-  return { unlock, startMusic, resume, setTempo, setParade, bell: rideBell, toot, clack, jump, land, boing, coin, smash, splash, treasure, roar, stomp, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
+  return { unlock, startMusic, resume, pause, setTempo, setParade, bell: rideBell, toot, clack, jump, land, boing, coin, smash, splash, treasure, roar, stomp, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
 }

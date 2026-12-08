@@ -12,6 +12,18 @@ export const CASTLE = { x: 0, z: -52, height: 34 };
 export const PLAZA = { x: 0, z: -24, r: 10.5 }; // the hub
 export const STREET = 3.9; // half the width of Main Street
 export const BOUNDS = { xMin: -100, xMax: 78, zMin: -134, zMax: 60 };
+
+// The story before the park (the prologue) is played on two small sets far
+// outside the park, hidden from it by distance and haze: home, where she says
+// goodbye, and the hotel, where she finds her room. `box` is where she can walk.
+export const HOME = { x: 330, z: -40 };
+HOME.box = { xMin: HOME.x - 13, xMax: HOME.x + 13, zMin: HOME.z - 5.5, zMax: HOME.z + 14 };
+HOME.start = { x: HOME.x, z: HOME.z + 9 };
+HOME.folks = { x: HOME.x, z: HOME.z - 3.4 }; // where Anya and Peepaw wait
+export const HOTEL = { x: 330, z: 120 };
+HOTEL.box = { xMin: HOTEL.x - 23, xMax: HOTEL.x + 23, zMin: HOTEL.z - 7.5, zMax: HOTEL.z + 19 };
+HOTEL.start = { x: HOTEL.x, z: HOTEL.z + 15 };
+HOTEL.door = { x: HOTEL.x + 11.5, z: HOTEL.z - 5.6 }; // in front of her room
 export const CENTER = { x: -11, z: -37 }; // the middle of the park, for the scenery around it
 
 // Each land is a round clearing with a name.

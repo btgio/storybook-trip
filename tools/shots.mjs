@@ -414,6 +414,56 @@ if (want('raptors')) {
   await page.waitForTimeout(2500);
   console.log('after hopping off:', await g(() => window.__game.debug.raptors.list.map((r) => r.root.visible).join(',')), await g(() => window.__game.debug.people.map((p) => +p.root.position.y.toFixed(2)).join(', ')));
 }
+if (want('story')) {
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  const where = () => g(() => { const d = window.__game.debug; const p = d.hero.root.position; return `${d.story.step()} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`; });
+  const button = () => g(() => (document.querySelector('.board').classList.contains('show') ? document.querySelector('.board').textContent : 'none'));
+  // A grown-up chooses the video first (a two-second test clip, made outside the repo).
+  await page.click('.gear', { force: true });
+  const chooser = page.waitForEvent('filechooser');
+  await page.click('.choose-video', { force: true });
+  await (await chooser).setFiles('/tmp/testvideo/sample.mp4');
+  await page.waitForTimeout(1500);
+  console.log('video row:', await g(() => document.querySelector('.video-now').textContent));
+  await page.click('.panel.open .close', { force: true });
+  await shot(null, null);
+  await g(() => window.__game.debug.story.begin());
+  await snap('story-home', 3500);
+  console.log('1.', await where(), '| button:', await button());
+  await g(() => { const d = window.__game.debug; const p = d.hero.root.position; d.teleport(p.x, p.z - 8.2, Math.PI); });
+  await snap('story-home-near', 2500);
+  console.log('2.', await where(), '| button:', await button());
+  await page.click('.board', { force: true });
+  await snap('story-hug', 1500);
+  await page.waitForTimeout(4500);
+  console.log('3.', await where(), '| flight open:', await g(() => document.querySelector('.flight').classList.contains('open')));
+  for (let i = 0; i < 5; i += 1) { await page.click('.flight .peek', { force: true }); await page.waitForTimeout(250); }
+  await snap('story-flight', 300);
+  await page.waitForTimeout(9000);
+  await snap('story-flight-fussy', 300);
+  await g(() => window.__game.debug.story.advance(60));
+  await snap('story-flight-asleep', 1800);
+  await page.waitForTimeout(5500);
+  console.log('4.', await where(), '| button:', await button());
+  await snap('story-hotel', 4000);
+  await shot([330, 14, 150], [330, 3, 112]);
+  await snap('story-hotel-wide', 1500);
+  await shot(null, null);
+  await g(() => { const d = window.__game.debug; d.teleport(341.5, 115.6, Math.PI); });
+  await snap('story-door', 2500);
+  console.log('5.', await where(), '| button:', await button());
+  await page.click('.board', { force: true });
+  await page.waitForTimeout(2200);
+  console.log('6.', await where(), '| video playing:', await g(() => { const v = document.querySelector('.theatre video'); return JSON.stringify({ open: document.querySelector('.theatre').classList.contains('open'), hasVideo: document.querySelector('.theatre').classList.contains('has-video'), paused: v.paused, t: +v.currentTime.toFixed(2), w: v.videoWidth }); }));
+  await page.screenshot({ path: 'clips/shot-story-video.jpg', type: 'jpeg', quality: 88 });
+  await page.waitForTimeout(6500);
+  console.log('7.', await where(), '| seen:', await g(() => localStorage.getItem('omft.story')), '| toast:', await g(() => document.querySelector('.toast').textContent));
+  await snap('story-park', 2500);
+  // Without a video the door opens on a card instead.
+  await page.click('.gear', { force: true });
+  await page.click('.remove-video', { force: true });
+  await page.click('.panel.open .close', { force: true });
+}
 if (want('jump')) {
   await shot(null, null);
   await page.evaluate(() => { const g = window.__game.debug; g.hero.root.position.set(-12.6, 0, -25); g.view.yaw = -Math.PI / 2; g.speed = 3; });

@@ -55,6 +55,31 @@ async function tx(mode, run) {
 
 const spare = (id) => `omft.face.${id}`;
 
+// Videos chosen on this iPad (the story's "best day" video). Kept in the same
+// private storage as the faces, as raw bytes; never sent anywhere.
+export const mediaStore = {
+  async set(id, file) {
+    const data = await file.arrayBuffer();
+    await tx('readwrite', (store) => store.put({ type: file.type || 'video/mp4', data, name: file.name || '' }, `media:${id}`));
+  },
+  // Returns a Blob, or null when nothing has been chosen.
+  async get(id) {
+    try {
+      const saved = await tx('readonly', (store) => store.get(`media:${id}`));
+      return saved && saved.data ? new Blob([saved.data], { type: saved.type }) : null;
+    } catch {
+      return null;
+    }
+  },
+  async remove(id) {
+    try {
+      await tx('readwrite', (store) => store.delete(`media:${id}`));
+    } catch {
+      /* nothing there */
+    }
+  },
+};
+
 export const faceStore = {
   // Returns the saved face (text, or a picture blob from an older build) or null.
   async get(id) {
@@ -104,11 +129,11 @@ export const faceStore = {
 // ---- opening a photo ---------------------------------------------------------
 
 // Opens the photo picker and returns the chosen file (or null).
-export function pickPhoto() {
+export function pickPhoto(accept = 'image/*') {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = 'image/*';
+    input.accept = accept;
     // Kept on the page but out of sight; iPad Safari is happier with that
     // than with a hidden input.
     Object.assign(input.style, { position: 'fixed', left: '-200px', top: '0', width: '1px', height: '1px', opacity: '0' });

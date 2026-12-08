@@ -34,6 +34,8 @@ await mkdir('clips', { recursive: true });
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1194, height: 834 } });
+// The play-through check starts in the park; the story has its own check (tools/shots.mjs story).
+await page.addInitScript(() => localStorage.setItem('omft.story', '1'));
 const problems = [];
 page.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) problems.push(m.text()); });
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));

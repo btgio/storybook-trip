@@ -14,6 +14,7 @@ import { createBatch, mergeInside } from './bake.js';
 import { fromHsl, toHsl } from './dress.js';
 import { glowUniforms, makeGlow } from './glow.js';
 import { dressLands } from './lands.js';
+import { buildSets } from './sets.js';
 import { ARCHES, BOUNDS, CASTLE, CENTER, COMING_SOON, LAKE, LANDS, PATHS, PLAZA, STREET, alongPath, onPath, onWalkway } from './layout.js';
 import { nameArch, soonSign } from './shapes.js';
 import { castShadows, fitToHeight, loadSlot } from './slots.js';
@@ -588,6 +589,7 @@ export async function buildWorld(scene, loader, base = './models') {
   const blocked = (x, z, margin = 0) => onWalkway(x, z, margin) || colliders.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + margin);
   const chests = [];
   await dressLands({ scene, put, solid, random, gold, shared, bulbs, bulbTones, lampSpots, animated, lightString, balloonBunch, onWalkway, onPath, blocked, batch, chests });
+  const sets = await buildSets({ scene, put, solid, random, lampSpots, batch });
   for (const [name, path, distance] of ARCHES) {
     const spot = alongPath(path, distance);
     const arch = nameArch(name, { width: spot.width + 1.6 });
@@ -1021,6 +1023,7 @@ export async function buildWorld(scene, loader, base = './models') {
     blocked,
     depthAt,
     chests,
+    sets,
     usesRealCastle: Boolean(castleFile),
     castleKind: castleFile ? 'yours' : builtCastle ? 'built' : 'box',
     baked,
