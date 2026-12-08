@@ -87,6 +87,11 @@ jobs:
         with:
           path: dist
 
+      # The deploy step sometimes runs before GitHub can see the upload, and fails
+      # with "No artifacts named github-pages". A short wait avoids that.
+      - name: Let the upload settle
+        run: sleep 20
+
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
