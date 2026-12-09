@@ -1052,7 +1052,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     <button class="again">📖 Watch the story again</button>`;
   ui.appendChild(title);
   const introFrom = { position: new THREE.Vector3(), look: new THREE.Vector3() };
-  title.querySelector('.again').classList.toggle('show', story.seen());
+  // Always on the title screen, so the story can be found (and watched again) at any time.
+  title.querySelector('.again').classList.add('show');
+  title.querySelector('.again').textContent = story.seen() ? '📖 Watch the story again' : '📖 Start with the story';
   title.querySelector('.again').addEventListener('click', () => startPlaying(true));
   function startPlaying(withStory) {
     if (mode.name !== 'title') return;
