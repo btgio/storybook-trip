@@ -26,6 +26,7 @@ import { createKiddie } from './rides/kiddie.js';
 import { createTeacups } from './rides/teacups.js';
 import { starGeometry } from './shapes.js';
 import { createShop } from './shop.js';
+import { createVoices } from './voices.js';
 import { loadSlot } from './slots.js';
 import { HOME, SHIP, onShip } from './layout.js';
 import { clamp, lerp, smooth, turnToward } from './util.js';
@@ -507,13 +508,16 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     shop.open();
   });
 
+  const voices = createVoices({ isMuted: () => audio.isMuted() });
+
   // ---- grown-ups' panel: family faces ----
   const panel = document.createElement('div');
   panel.className = 'panel';
   panel.innerHTML = `
     <div class="sheet">
-      <h2>For grown-ups: family faces</h2>
+      <h2>For grown-ups: faces and voices</h2>
       <p>Pick a photo for each person, then fit the whole head inside the outline. A clear, front-on photo works best. Photos stay on this iPad and are never sent anywhere.</p>
+      <div class="voicehint">🎙 records up to six seconds of that person's real voice, kept only on this iPad. Ideas: Anya and Peepaw say goodbye (it plays at the hug in the story), Mama and Papa cheer "Great job!" (after a ride), Cousin says hello (at his cart), and a giggle from her sister (on the flight).</div>
       <div class="rows"></div>
       <div class="drawing storyvideo">
         <span class="label">Story video</span>
@@ -539,8 +543,47 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   for (const person of everyone) {
     const row = document.createElement('div');
     row.className = 'row';
-    row.innerHTML = `<span class="who"></span><button class="wide choose">Choose photo</button><button class="wide remove">No photo</button>`;
+    row.innerHTML = `<span class="who"></span><button class="wide choose">Choose photo</button><button class="wide remove">No photo</button><span class="voice"><button class="round rec" aria-label="Record voice">🎙</button><button class="round hear" aria-label="Play voice">▶</button><button class="round unvoice" aria-label="Remove voice">✕</button></span>`;
     row.querySelector('.who').textContent = person.name;
+    // A few seconds of this person's real voice (not for Marella herself: she is the player).
+    {
+      const box = row.querySelector('.voice');
+      const rec = box.querySelector('.rec');
+      const hear = box.querySelector('.hear');
+      const drop = box.querySelector('.unvoice');
+      if (person.id === 'marella' || !voices.supported) box.classList.add('none');
+      const show = async () => {
+        const has = await voices.has(person.id);
+        hear.disabled = !has;
+        drop.disabled = !has;
+        rec.textContent = '🎙';
+        rec.classList.remove('live');
+      };
+      rec.addEventListener('click', async () => {
+        if (voices.isRecording()) {
+          voices.stop();
+          return;
+        }
+        audio.unlock();
+        try {
+          await voices.record(person.id, (left) => {
+            rec.textContent = `⏹ ${left}`;
+            rec.classList.add('live');
+          });
+          await show();
+          voices.play(person.id);
+        } catch (error) {
+          await show();
+          toast(`The microphone could not be used (${reason(error)}). Check that this app is allowed to use it in Settings.`, 8);
+        }
+      });
+      hear.addEventListener('click', () => voices.play(person.id));
+      drop.addEventListener('click', async () => {
+        await voices.remove(person.id);
+        await show();
+      });
+      show();
+    }
     row.querySelector('.choose').addEventListener('click', async () => {
       const file = await pickPhoto();
       if (!file) return;
@@ -753,6 +796,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     showStamps();
     audio.fanfare();
     burst(hero.root.position.x, 1.4, hero.root.position.z, 50, { speed: 4.5, size: 0.42, span: 1.2, up: 2.4 });
+    setTimeout(() => voices.play(Math.random() < 0.5 ? 'mama' : 'papa', { cooldown: 15 }).then((ok) => ok || voices.play('mama', { cooldown: 15 }).then((again) => again || voices.play('papa', { cooldown: 15 }))), 900);
     if (reward) {
       addCoins(reward.coins);
       showMedal(ride, reward);
@@ -781,6 +825,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     others[2].cheer();
     toast(`Cousin gave you ${TREATS[pick]}  (${treats.size} of ${TREATS.length} treats)`, 4);
     setTimeout(() => autograph('cousin'), 1800);
+    voices.play('cousin');
     boardEl.classList.remove('show');
     riding.near = null;
   }
@@ -830,6 +875,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         person.root.rotation.y = person.home;
       });
     },
+    voice: (ids) => voices.say(ids),
+    giggle: () => voices.play('naenae', { cooldown: 7 }),
     hearts: (x, z) => {
       burst(x, 2, z, 46, { speed: 3.6, size: 0.42, span: 1.4, up: 2.2, color: new THREE.Color('#ff6fa8') });
     },
@@ -1412,6 +1459,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       const dz = hp.z - person.root.position.z;
       const close = Math.hypot(dx, dz) < 9;
       person.root.rotation.y = turnToward(person.root.rotation.y, close ? Math.atan2(dx, dz) : person.home, dt * 4);
+      // Their real voice says hello as she walks up (the story plays its own goodbye).
+      if (close && !person.wasClose && playing && !story.active()) voices.play(person.id, { cooldown: 45 });
+      person.wasClose = close;
       person.wave -= dt;
       if (close && person.wave <= 0) {
         person.wave = 3 + Math.random() * 2;
@@ -1607,6 +1657,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     debug: Object.assign(debug, {
       sky,
       quality,
+      voices,
       story,
       teleport,
       raptors,

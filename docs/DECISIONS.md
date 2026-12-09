@@ -134,6 +134,12 @@ park. The hotel is an original building; its real name is on a plain sign only.
 **D-027 Raptors for the family.** While Marella rides the T-Rex, Mama, Papa and Nae Nae
 each ride a raptor sized to them.
 
+**D-028 Family voices.** Each family member (except Marella, the player) can have up to
+six seconds of their real voice recorded in the grown-ups' panel. It plays at fitting
+moments: Anya and Peepaw at the goodbye hug and when she walks up to them, Mama or Papa
+after a ride, Cousin at his cart, and her sister's giggle during the flight. Recordings
+are stored only on that iPad, beside the photos, and the mute button silences them.
+
 ## Proposed
 
 (none)

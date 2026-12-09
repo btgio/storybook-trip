@@ -31,7 +31,7 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 await mkdir('clips', { recursive: true });
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage({ viewport: { width: 1194, height: 834 } });
 // Pictures are taken at full quality: this slow software renderer would otherwise trip the automatic lighter setting.
 await page.addInitScript(() => { if (!localStorage.getItem('omft.quality')) localStorage.setItem('omft.quality', 'full'); });
@@ -462,6 +462,38 @@ if (want('story')) {
   // Without a video the door opens on a card instead.
   await page.click('.gear', { force: true });
   await page.click('.remove-video', { force: true });
+  await page.click('.panel.open .close', { force: true });
+}
+if (want('voices')) {
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  await page.click('.gear', { force: true });
+  console.log('recording supported:', await g(() => window.__game.debug.voices.supported));
+  // Record Anya (the test browser supplies a pretend microphone) and stop early; let Peepaw's run the full time.
+  const rows = await g(() => [...document.querySelectorAll('.panel .row .who')].map((el) => el.textContent));
+  console.log('rows:', rows.join(', '));
+  const row = (name) => `.panel .row:nth-child(${rows.indexOf(name) + 1})`;
+  await page.click(`${row('Anya')} .rec`, { force: true });
+  await page.waitForTimeout(2200);
+  await page.screenshot({ path: 'clips/shot-voices-recording.jpg', type: 'jpeg', quality: 88 });
+  await page.click(`${row('Anya')} .rec`, { force: true });
+  await page.waitForFunction(() => !window.__game.debug.voices.isRecording(), null, { timeout: 60000 });
+  await page.waitForTimeout(2500);
+  await page.click(`${row('Peepaw')} .rec`, { force: true });
+  await page.waitForFunction(() => !window.__game.debug.voices.isRecording(), null, { timeout: 60000 });
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: 'clips/shot-voices-panel.jpg', type: 'jpeg', quality: 88 });
+  console.log('saved:', await g(async () => { const v = window.__game.debug.voices; return JSON.stringify({ anya: await v.has('anya'), peepaw: await v.has('peepaw'), mama: await v.has('mama') }); }));
+  console.log('play buttons enabled:', await g(() => [...document.querySelectorAll('.panel .row')].map((r) => `${r.querySelector('.who').textContent}:${r.querySelector('.hear').disabled ? 'no' : 'yes'}`).join(' ')));
+  console.log('plays:', await g(async () => { const v = window.__game.debug.voices; return JSON.stringify({ anya: await v.play('anya'), againTooSoon: await v.play('anya', { cooldown: 30 }), mamaNone: await v.play('mama'), both: await v.say(['anya', 'peepaw']) }); }));
+  await page.reload();
+  await page.waitForFunction(() => window.__game, null, { timeout: 180000 });
+  console.log('still saved after reopening:', await g(async () => window.__game.debug.voices.has('peepaw')));
+  await g(() => window.__game.debug.skipIntro());
+  await page.click('.gear', { force: true });
+  await page.waitForTimeout(2500);
+  await page.click(`${row('Anya')} .unvoice`, { force: true });
+  await page.waitForTimeout(3500);
+  console.log('after removing Anya:', await g(async () => window.__game.debug.voices.has('anya')));
   await page.click('.panel.open .close', { force: true });
 }
 if (want('jump')) {

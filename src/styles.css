@@ -1164,3 +1164,47 @@ body {
 .theatre .card p { margin: 0; font-size: 22px; line-height: 1.35; color: #5c4a40; }
 .theatre .start { display: none; }
 .theatre .start.show { display: inline-block; }
+
+/* ---- grown-ups: family voices ---- */
+.voicehint {
+  margin: 4px 0 12px;
+  font-size: 16px;
+  line-height: 1.35;
+  color: #7a675c;
+}
+.panel .row .voice {
+  display: inline-flex;
+  gap: 8px;
+  margin-left: 6px;
+}
+.panel .row .voice.none {
+  visibility: hidden;
+}
+.panel .row .voice .round {
+  position: static;
+  min-width: 52px;
+  height: 52px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 26px;
+  background: #fff1c9;
+  box-shadow: 0 4px 0 #e6d6b0;
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 700;
+  color: #5c4a40;
+  cursor: pointer;
+}
+.panel .row .voice .round:disabled {
+  opacity: 0.35;
+  box-shadow: none;
+}
+.panel .row .voice .rec.live {
+  background: #ff6b6b;
+  color: #ffffff;
+  box-shadow: 0 4px 0 #c94444;
+  animation: rec-pulse 1s ease-in-out infinite;
+}
+@keyframes rec-pulse {
+  50% { scale: 1.08; }
+}

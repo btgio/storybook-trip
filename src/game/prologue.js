@@ -84,6 +84,7 @@ export function createPrologue(game) {
     hearts.appendChild(heart);
     setTimeout(() => heart.remove(), 1400);
     if (state.taps % 4 === 0) peek.textContent = PEEKS[(state.taps / 4) % PEEKS.length];
+    if (state.taps % 3 === 1) game.giggle(); // her real giggle, if one has been recorded
   });
   async function openFlight() {
     Object.assign(state, { step: 'flight', clock: 0, mood: 0.7, taps: 0 });
@@ -173,6 +174,7 @@ export function createPrologue(game) {
     audio.treasure();
     game.hearts(HOME.folks.x, HOME.folks.z);
     game.cheer();
+    game.voice(['anya', 'peepaw']); // their real voices, if a grown-up has recorded them
     say(`"Bye-bye, ${names.hero}! Have the best trip ever. We love you!"`);
     later(() => cut(() => openFlight()), 3200);
   }
