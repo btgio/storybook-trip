@@ -20,7 +20,7 @@ export async function buildSets(tools) {
       const a = (i / count) * Math.PI * 2 + random.range(-0.08, 0.08);
       if (skip(a)) continue;
       const r = radius + random.range(0, 7);
-      await put('hex', random.pick(['trees_A_large', 'trees_B_large', 'trees_A_medium', 'tree_single_A', 'tree_single_B']), centre.x + Math.cos(a) * r, centre.z + Math.sin(a) * r, random.range(5.5, 8), random() * 6.28);
+      await put('hex', random.pick(['trees_A_large', 'trees_B_large', 'trees_A_medium', 'tree_single_A', 'tree_single_B']), centre.x + Math.cos(a) * r, centre.z + Math.sin(a) * r, random.range(5.5, 8), random() * 6.28, 0, { skin: await tools.swaySkin('hex', 'tree_single_A') });
     }
   };
 
@@ -71,7 +71,7 @@ export async function buildSets(tools) {
     // Palms, lamps, benches and flower tubs along the front.
     for (const px of [-19, -14, -6.5, 6.5, 16.5, 21]) {
       const kind = random.pick([1, 2, 3]);
-      await put('pirate', `PalmTree_${kind}`, x + px, z + random.range(-1, 9), random.range(6, 8) / (kind === 1 ? 3.6 : 2.7), random() * 6.28);
+      await put('pirate', `PalmTree_${kind}`, x + px, z + random.range(-1, 9), random.range(6, 8) / (kind === 1 ? 3.6 : 2.7), random() * 6.28, 0, { skin: await tools.swaySkin('pirate', 'PalmTree_1') });
     }
     for (const lx of [-9, 9]) {
       await put('city', 'streetlight', x + lx, z + 5.5, 2.8, lx < 0 ? 0 : Math.PI);

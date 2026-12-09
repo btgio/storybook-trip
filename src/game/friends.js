@@ -16,6 +16,16 @@ export const FRIENDS = [
   { id: 'annie', file: 'Annie', name: 'Explorer Annie', icon: '🧭', x: -52.5, z: -10.5, y: 0, turn: 0.9, height: 1.85, where: 'In Adventureland', note: 'Keep exploring, {name}. The best treasure is round the next corner.' },
   { id: 'minstrel', file: 'Minstrel', name: 'Max the Minstrel', icon: '🎵', x: -7.6, z: -19.6, y: 0, turn: 2.5, height: 1.9, where: 'On the square by the castle', note: 'A song for {name}: la la la, what a magical day!' },
 ];
+// Each friend has one job for her. `goal` is how many of the thing it takes;
+// the game counts them (see `questAdd` in game.js). Finishing a job and going
+// back to the friend earns `coins`.
+export const QUESTS = {
+  captain: { goal: 1, coins: 25, ask: 'Can you win a medal on my star cannon? It is on the deck beside me.', short: 'Win a medal on the star cannon' },
+  sharky: { goal: 8, coins: 20, ask: 'Splash into the lake and catch 8 coins while you wade!', short: 'Catch coins while wading' },
+  annie: { goal: 3, coins: 20, ask: 'There are treasure chests hidden round the park. Can you open 3?', short: 'Open treasure chests' },
+  minstrel: { goal: 10, coins: 20, ask: 'Catch 10 stars from the parade on Main Street. (The prize shop can start one.)', short: 'Catch stars at the parade' },
+};
+
 // Two more pages are signed by friends who are already in the park.
 export const EXTRA_PAGES = [
   { id: 'rexy', name: 'Rexy the T-Rex', icon: '🦖', where: 'Ride the T-Rex in Frontierland', note: 'ROAR! (That means: {name} is my favourite rider.)', paw: true },
@@ -110,7 +120,7 @@ export function createBook(ui, pill, game) {
   ui.appendChild(panel);
   const card = document.createElement('div');
   card.className = 'panel autograph';
-  card.innerHTML = '<div class="sheet"><div class="who"></div><div class="note"></div><div class="sig"></div><div class="foot"><button class="wide close">Thank you!</button></div></div>';
+  card.innerHTML = '<div class="sheet"><div class="who"></div><div class="note"></div><div class="sig"></div><div class="job"></div><div class="foot"><button class="wide close">Thank you!</button></div></div>';
   ui.appendChild(card);
   const close = (el) => el.classList.remove('open');
   panel.querySelector('.close').addEventListener('click', () => close(panel));
@@ -129,7 +139,7 @@ export function createBook(ui, pill, game) {
       const has = signed.has(page.id);
       el.className = `page${has ? ' signed' : ''}`;
       el.innerHTML = has
-        ? `<span class="icon">${page.icon}</span><span class="note">${text(page)}</span><span class="sig">${signature(page)}</span>`
+        ? `<span class="icon">${page.icon}</span><span class="note">${text(page)}</span><span class="sig">${signature(page)}</span>${game.questDone(page.id) ? '<span class="star">⭐ Job done</span>' : ''}`
         : `<span class="icon unknown">?</span><span class="note">${page.where}</span><span class="sig blank">not signed yet</span>`;
       pages.appendChild(el);
     }
@@ -142,6 +152,7 @@ export function createBook(ui, pill, game) {
 
   return {
     count: () => signed.size,
+    refresh,
     has: (id) => signed.has(id),
     sign(id) {
       const page = PAGES.find((p) => p.id === id);
@@ -151,11 +162,12 @@ export function createBook(ui, pill, game) {
       refresh();
       card.querySelector('.who').textContent = `${page.icon} ${page.name} signed your book!`;
       card.querySelector('.note').textContent = text(page);
+      card.querySelector('.job').textContent = QUESTS[id] ? `🎯 A job for you: ${QUESTS[id].ask}` : '';
       card.querySelector('.sig').innerHTML = signature(page);
       card.classList.add('open');
       // It closes by itself after a while, so it never holds up the game.
       clearTimeout(card.timer);
-      card.timer = setTimeout(() => close(card), 7000);
+      card.timer = setTimeout(() => close(card), QUESTS[id] ? 11000 : 7000);
       if (signed.size === PAGES.length) game.onComplete();
       return true;
     },

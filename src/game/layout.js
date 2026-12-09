@@ -184,7 +184,6 @@ export const COMING_SOON = [
   ['Honey Pot Ride', -14, -111],
   ['Mine Train', 9, -114],
   ['Jungle River', -53, 4],
-  ['Pirate Lagoon', -59, -9],
   ['Friendly Ghost Manor', -49, -60],
   ['Galaxy Coaster', 63, -29],
 ];

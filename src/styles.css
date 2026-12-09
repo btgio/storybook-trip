@@ -1208,3 +1208,42 @@ body {
 @keyframes rec-pulse {
   50% { scale: 1.08; }
 }
+
+/* ---- jobs from the park friends ---- */
+.hud .pill.quest {
+  display: none;
+  top: calc(292px + env(safe-area-inset-top));
+  max-width: 330px;
+  padding: 8px 18px;
+  font-size: 19px;
+  line-height: 1.2;
+  white-space: normal;
+}
+.hud .pill.quest.show {
+  display: block;
+}
+.hud .pill.quest.ready {
+  background: #fff1c9;
+  animation: quest-ready 1.2s ease-in-out infinite;
+}
+@keyframes quest-ready {
+  50% { scale: 1.05; }
+}
+.autograph .job {
+  margin-top: 6px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: #fff1c9;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #5c4a40;
+}
+.autograph .job:empty {
+  display: none;
+}
+.book .page .star {
+  font-size: 15px;
+  font-weight: 700;
+  color: #b8860b;
+}

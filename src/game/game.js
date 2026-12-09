@@ -18,14 +18,16 @@ import { createParade } from './parade.js';
 import { createPet } from './pet.js';
 import { createPrologue } from './prologue.js';
 import { createRaptors } from './raptors.js';
-import { createBook, createFriends } from './friends.js';
+import { QUESTS, createBook, createFriends } from './friends.js';
 import { buildPlayground } from './playground.js';
 import { createCarousel } from './rides/carousel.js';
 import { createFlyers } from './rides/flyers.js';
 import { createKiddie } from './rides/kiddie.js';
+import { createLagoon } from './rides/lagoon.js';
 import { createTeacups } from './rides/teacups.js';
 import { starGeometry } from './shapes.js';
 import { createShop } from './shop.js';
+import { styleScene, styleUniforms } from './style.js';
 import { createVoices } from './voices.js';
 import { loadSlot } from './slots.js';
 import { HOME, SHIP, onShip } from './layout.js';
@@ -328,6 +330,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     <button class="pill coins" aria-label="Prize shop"><span class="coin"></span><span class="n"></span><span class="bag">🛍️</span></button>
     <div class="pill stamps"><span class="ticket">🎟</span><span class="rides"></span></div>
     <button class="pill book" aria-label="Autograph book"><span class="ticket">📖</span><span class="n"></span></button>
+    <div class="pill quest"></div>
     <button class="jump" aria-label="Jump"><span>⬆</span></button>
     <button class="board"></button>
     <div class="score"></div>
@@ -350,7 +353,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     muteEl.textContent = audio.isMuted() ? '\u{1F507}' : '\u{1F50A}';
   };
   // ---- rides ----
-  const rides = [createCarousel({ scene, world }), createFlyers({ scene, world }), createTeacups({ scene, world }), createKiddie({ scene, world })];
+  const rides = [createCarousel({ scene, world }), createFlyers({ scene, world }), createTeacups({ scene, world }), createKiddie({ scene, world }), createLagoon({ scene, world })];
   const stamps = JSON.parse(localStorage.getItem('omft.rides') || '{}');
   const ridesEl = hud.querySelector('.rides');
   const boardEl = hud.querySelector('.board');
@@ -402,6 +405,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     skyEl.textContent = sky.target > 0.5 ? '☀️' : '🌙';
   };
   const tint = new THREE.Color();
+  const RIM_DAY = new THREE.Color('#fff0d2');
+  const RIM_NIGHT = new THREE.Color('#9db4ff');
   function applyNight(k) {
     hemi.color.copy(tint.copy(DAY.sky).lerp(NIGHT.sky, k));
     hemi.groundColor.copy(tint.copy(DAY.ground).lerp(NIGHT.ground, k));
@@ -411,6 +416,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     scene.fog.color.copy(tint.copy(DAY.fog).lerp(NIGHT.fog, k));
     lantern.intensity = k * 7;
     lantern.visible = k > 0.003;
+    // The rim of light on everything: warm sun by day, cool moon by night.
+    styleUniforms.uRim.value.copy(tint.copy(RIM_DAY).lerp(RIM_NIGHT, k));
+    styleUniforms.uRimStrength.value = lerp(0.3, 0.42, k);
     keyGlow.setStrength(lerp(0.45, 1.0, k));
     // Photo heads are stickers, not lit shapes; dim and cool them a touch after dark.
     tint.set('#ffffff').lerp(HEAD_NIGHT, k);
@@ -744,9 +752,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     medalPanel.querySelector('h2').textContent = `${reward.medalName} medal!`;
     medalPanel.querySelector('.line').textContent = `${reward.level}: ${reward.points} of ${reward.possible} points.  +${reward.coins} coins`;
     const extra = [];
-    if (reward.golden) extra.push('Gold on every level! The train has turned golden.');
+    if (reward.golden) extra.push(reward.goldenNote || 'Gold on every level! The train has turned golden.');
     else if (reward.opened) extra.push(`${reward.opened} is now open!`);
-    if (reward.canGoHigher && !reward.golden) extra.push(reward.medal === 1 ? 'Grab more stars for silver.' : 'Nearly all of them wins gold.');
+    if (reward.canGoHigher && !reward.golden) extra.push(reward.higherNote || (reward.medal === 1 ? 'Grab more stars for silver.' : 'Nearly all of them wins gold.'));
     medalPanel.querySelector('.extra').textContent = extra.join('  ');
     medalPanel.classList.add('open');
   }
@@ -799,6 +807,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     setTimeout(() => voices.play(Math.random() < 0.5 ? 'mama' : 'papa', { cooldown: 15 }).then((ok) => ok || voices.play('mama', { cooldown: 15 }).then((again) => again || voices.play('papa', { cooldown: 15 }))), 900);
     if (reward) {
       addCoins(reward.coins);
+      if (ride.id === 'lagoon') questAdd('captain');
       showMedal(ride, reward);
     } else {
       toast(`${ride.icon} ${summary} You earned a stamp!`, 5);
@@ -909,7 +918,45 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
 
   // ---- park friends and the autograph book ----
   const friends = await createFriends(scene, loader, MODELS, (x, z, r) => world.colliders.push({ x, z, r }));
+  // ---- jobs from the park friends ----
+  const quests = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('omft.quests')) || {};
+    } catch {
+      return {};
+    }
+  })();
+  const questOf = (id) => quests[id] || (quests[id] = { on: false, n: 0, done: false });
+  const questPill = hud.querySelector('.pill.quest');
+  function showQuest() {
+    // The pill shows a prize waiting first, otherwise the job she is on.
+    const names = Object.fromEntries(friends.list.map((friend) => [friend.id, friend.name]));
+    const active = Object.keys(QUESTS).filter((id) => questOf(id).on && !questOf(id).done && names[id]);
+    const ready = active.find((id) => questOf(id).n >= QUESTS[id].goal);
+    const id = ready || active[0];
+    questPill.classList.toggle('show', Boolean(id));
+    questPill.classList.toggle('ready', Boolean(ready));
+    if (id) questPill.textContent = ready ? `🎁 ${names[id]} has a prize for you!` : `🎯 ${QUESTS[id].short}: ${questOf(id).n} / ${QUESTS[id].goal}`;
+  }
+  const saveQuests = () => {
+    localStorage.setItem('omft.quests', JSON.stringify(quests));
+    showQuest();
+  };
+  // Counts one more toward a friend's job, if she has been given it.
+  function questAdd(id, n = 1) {
+    const quest = questOf(id);
+    if (!quest.on || quest.done || quest.n >= QUESTS[id].goal) return;
+    quest.n = Math.min(QUESTS[id].goal, quest.n + n);
+    saveQuests();
+    if (quest.n >= QUESTS[id].goal) {
+      const friend = friends.list.find((f) => f.id === id);
+      audio.fanfare();
+      toast(`🎯 Job done! Go back to ${friend ? friend.name : 'your friend'} for your prize.`, 6);
+    }
+  }
+  showQuest();
   const book = createBook(ui, hud.querySelector('.pill.book'), {
+    questDone: (id) => Boolean(quests[id] && quests[id].done),
     name: FAMILY[0].name,
     onComplete: () => {
       setTimeout(() => {
@@ -929,11 +976,40 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     burst(hp.x, 1.6, hp.z, 30, { speed: 3.5, size: 0.36, span: 1 });
     return true;
   }
+  // What the big button says by a friend: meet them, talk about the job, or collect the prize.
+  function friendLabel(friend) {
+    const quest = quests[friend.id];
+    const spec = QUESTS[friend.id];
+    if (!book.has(friend.id)) return `✍️ Meet ${friend.name}`;
+    if (spec && quest && quest.on && !quest.done) return quest.n >= spec.goal ? `🎁 Get your prize from ${friend.name}` : `💬 Talk to ${friend.name}`;
+    return `👋 Say hello to ${friend.name}`;
+  }
   function meetFriend(friend) {
     if (mode.name !== 'play') return;
     audio.unlock();
     friends.greet(friend);
-    if (!autograph(friend.id)) {
+    const quest = questOf(friend.id);
+    const spec = QUESTS[friend.id];
+    const firstTime = autograph(friend.id); // the card also tells her the job
+    if (spec && !quest.on) {
+      quest.on = true;
+      // Anything she has already done counts.
+      if (friend.id === 'captain' && localStorage.getItem('omft.lagoon')) quest.n = 1;
+      saveQuests();
+      if (!firstTime) toast(`${friend.icon} ${friend.name}: "${spec.ask}"`, 8);
+    } else if (spec && !quest.done && quest.n >= spec.goal) {
+      quest.done = true;
+      saveQuests();
+      book.refresh();
+      addCoins(spec.coins);
+      audio.treasure();
+      people.forEach((person) => person.cheer());
+      burst(friend.x, friend.y + 2, friend.z, 40, { speed: 4, size: 0.4, span: 1.1 });
+      toast(`🎁 ${friend.name}: "You did it! Here are ${spec.coins} coins."`, 6);
+    } else if (spec && !quest.done) {
+      hero.cheer();
+      toast(`${friend.icon} ${friend.name}: "${spec.ask}"  (${quest.n} of ${spec.goal})`, 7);
+    } else if (!firstTime) {
       hero.cheer();
       audio.chime(3);
       toast(`${friend.icon} ${friend.name} is happy to see you again!`, 3);
@@ -945,8 +1021,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   // Places where a big button appears: each ride's gate, the cart, each friend, and the story's two.
   const stops = [
     ...story.stops(),
-    ...friends.list.map((friend) => ({ x: friend.x, z: friend.z, y: friend.y, reach: 3, label: `✍️ Meet ${friend.name}`, go: () => meetFriend(friend), ready: () => time >= (friend.rest || 0) })),
-    ...rides.map((ride) => ({ x: ride.gate.x, z: ride.gate.z, reach: 3, label: `${ride.icon} Ride!`, go: () => (ride.levels ? chooseLevel(ride) : startRide(ride)) })),
+    ...friends.list.map((friend) => ({ x: friend.x, z: friend.z, y: friend.y, reach: 3, label: () => friendLabel(friend), go: () => meetFriend(friend), ready: () => time >= (friend.rest || 0) })),
+    ...rides.map((ride) => ({ x: ride.gate.x, z: ride.gate.z, y: ride.gate.y || 0, reach: 3, label: `${ride.icon} Ride!`, go: () => (ride.levels ? chooseLevel(ride) : startRide(ride)) })),
     { x: CART_STOP.x, z: CART_STOP.z, reach: 3, label: '🍦 Get a treat!', go: getTreat, ready: () => time >= treatReady },
   ];
   // ---- the T-Rex: hop on, hop off ----
@@ -991,6 +1067,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     chest.open.visible = true;
     audio.treasure();
     addCoins(CHEST_COINS);
+    questAdd('annie');
     for (let i = 0; i < 26; i += 1) {
       const a = Math.random() * Math.PI * 2;
       const out = 0.6 + Math.random() * 2.2;
@@ -1310,6 +1387,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     if (playing) {
       coins.update(time, hp.x, air.y, hp.z, rider.on ? 2.6 : 1.2, (coin) => {
         addCoins(1);
+        if (air.y < -0.12) questAdd('sharky'); // caught while wading
         audio.coin();
         sparkles.emit(coin.x, coin.y, coin.z, { vy: 2.5, color: SPARK_TONES[1], span: 0.5, size: 0.4, drag: 1, gravity: 2 });
       });
@@ -1415,7 +1493,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         riding.near = near;
         boardEl.classList.toggle('show', Boolean(near));
         boardEl.classList.toggle('small', near === offStop);
-        if (near) boardEl.textContent = near.label;
+        if (near) boardEl.textContent = typeof near.label === 'function' ? near.label() : near.label;
       }
       if (near && move.action) near.go();
     }
@@ -1444,6 +1522,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
           sparkles.emit(x + (hp.x - x) * k, y + (air.y + 1.2 - y) * k + Math.sin(k * Math.PI) * 1.6, z + (hp.z - z) * k, { vy: 0.4, color: SPARK_TONES[1], span: 0.5 + k * 0.3, size: 0.42 - k * 0.12, drag: 1, gravity: 0 });
         }
         addCoins(1);
+        questAdd('minstrel');
         audio.chime(parade.caught() % 8);
       }
       if (result && result.ended) {
@@ -1573,6 +1652,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     }
 
     world.update(time, dt);
+    styleUniforms.uTime.value = time;
 
     // ---- camera ----
     // Play: behind and above her, looking ahead and a little up so the castle shows.
@@ -1647,6 +1727,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     last = performance.now();
     if (running) audio.resume();
   });
+  // The look is applied last, once everything in the park exists (see style.js).
+  debug.styled = styleScene(scene);
   requestAnimationFrame(frame);
 
   return {
@@ -1657,6 +1739,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     debug: Object.assign(debug, {
       sky,
       quality,
+      quests,
+      questAdd,
       voices,
       story,
       teleport,

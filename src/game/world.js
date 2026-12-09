@@ -15,6 +15,7 @@ import { fromHsl, toHsl } from './dress.js';
 import { glowUniforms, makeGlow } from './glow.js';
 import { dressLands } from './lands.js';
 import { buildSets } from './sets.js';
+import { addGroundDetail } from './style.js';
 import { ARCHES, BOUNDS, CASTLE, CENTER, COMING_SOON, LAKE, LANDS, PATHS, PLAZA, STREET, alongPath, onPath, onWalkway } from './layout.js';
 import { nameArch, soonSign } from './shapes.js';
 import { castShadows, fitToHeight, loadSlot } from './slots.js';
@@ -253,6 +254,7 @@ export async function buildWorld(scene, loader, base = './models') {
   grass.position.y = -0.02;
   grass.receiveShadow = true;
   const painted = new THREE.Mesh(new THREE.PlaneGeometry(VIEW, VIEW), new THREE.MeshLambertMaterial({ map: groundTexture() }));
+  addGroundDetail(painted.material);
   painted.rotation.x = -Math.PI / 2;
   painted.position.set(CENTER.x, 0, CENTER.z);
   painted.receiveShadow = true;
@@ -265,6 +267,17 @@ export async function buildWorld(scene, loader, base = './models') {
   const shared = new Map();
   // Things that never move are collected here and merged at the end (see bake.js).
   const batch = createBatch();
+  // Trees and palms get their own copy of their pack's material, marked to sway in the wind (see style.js).
+  const swaySkins = new Map();
+  const swaySkin = async (folder, name) => {
+    if (!swaySkins.has(folder)) {
+      await piece(folder, name);
+      const skin = shared.get(folder).clone();
+      skin.userData.sway = true;
+      swaySkins.set(folder, skin);
+    }
+    return swaySkins.get(folder);
+  };
   // The newer packs come as single .glb files, and may use more than one material.
   const GLB = new Set(['space', 'pirate', 'rover']);
   const piece = async (folder, name, { cast = true, skin = null } = {}) => {
@@ -361,13 +374,75 @@ export async function buildWorld(scene, loader, base = './models') {
         }
         return object;
       };
-      await tower('building_castle_blue', 0, 0, 9, 16);
+      const keep = await tower('building_castle_blue', 0, 0, 9, 16);
       await tower('building_tower_B_blue', -13, 4, 7.2, 5);
       await tower('building_tower_B_blue', 13, 4, 7.2, 5);
       await tower('building_tower_A_blue', -20.4, 13, 6, 3.6);
       await tower('building_tower_A_blue', 20.4, 13, 6, 3.6);
       await tower('building_tower_A_blue', -8, -9, 10, 5);
       await tower('building_tower_A_blue', 8, -9, 10, 5);
+      // Slender spires of the game's own making, so the skyline rises in steps
+      // to one tall point: round ivory shafts, blue cone roofs, gold finials
+      // and windows that glow.
+      {
+        const keepTop = new THREE.Box3().setFromObject(keep).max.y;
+        const stone = new THREE.MeshLambertMaterial({ color: '#f1e4c9', emissive: '#f1e4c9', emissiveIntensity: 0.1, flatShading: true });
+        const trim = new THREE.MeshLambertMaterial({ color: '#dccba6', flatShading: true });
+        const roof = new THREE.MeshLambertMaterial({ color: '#3565c6', flatShading: true });
+        const glass = new THREE.MeshBasicMaterial({ color: '#ffe08a' });
+        const spire = (x, z, base, radius, height, roofHeight) => {
+          const cz = CASTLE.z + z;
+          const parts = [];
+          const shaft = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 1.08, height, 10), stone);
+          shaft.position.set(x, base + height / 2, cz);
+          const ledge = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.3, radius * 1.05, radius * 0.7, 10), trim);
+          ledge.position.set(x, base + height - radius * 0.2, cz);
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(radius * 1.42, roofHeight, 10), roof);
+          cone.position.set(x, base + height + radius * 0.15 + roofHeight / 2, cz);
+          const ball = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.26, 10, 8), gold);
+          ball.position.set(x, base + height + radius * 0.15 + roofHeight + radius * 0.1, cz);
+          parts.push(shaft, ledge, cone, ball);
+          // Two little windows facing the street, lit from inside.
+          for (const up of [0.55, 0.8]) {
+            if (height < 5 && up < 0.7) continue;
+            const pane = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.36, radius * 0.75, 0.08), glass);
+            pane.position.set(x, base + height * up, cz + radius * 1.01);
+            parts.push(pane);
+            lampSpots.push({ x, y: base + height * up, z: cz + radius * 1.3, size: radius * 2.4, tone: [1, 0.8, 0.45] });
+          }
+          for (const part of parts) {
+            part.castShadow = true;
+            scene.add(part);
+            batch.add(part);
+          }
+          const tip = base + height + roofHeight + radius * 0.4;
+          for (let i = 0; i < 5; i += 1) twinkleSpots.push({ x: x + random.range(-radius, radius), y: random.range(base + height * 0.4, tip), z: cz + radius });
+          return tip;
+        };
+        // The tall one, rising out of the keep.
+        const tip = spire(0, -1.5, keepTop - 3.5, 1.7, 8.5, 9.5);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 3, 6), gold);
+        pole.position.set(0, tip + 1.3, CASTLE.z - 1.5);
+        const pennant = new THREE.Mesh(pennantGeo, pennantMats[1]);
+        pennant.position.set(0, tip + 2.3, CASTLE.z - 1.5);
+        pennant.userData.phase = 0.6;
+        scene.add(pole, pennant);
+        batch.add(pole);
+        animated.pennants.push(pennant);
+        // Four round the keep, then pairs stepping down toward the gate.
+        spire(-5.6, 2.6, keepTop * 0.52, 1.15, 8, 6);
+        spire(5.6, 2.6, keepTop * 0.52, 1.15, 8, 6);
+        spire(-4.2, -5.2, keepTop * 0.6, 1.0, 8.5, 6.5);
+        spire(4.2, -5.2, keepTop * 0.6, 1.0, 8.5, 6.5);
+        spire(-9.4, 9.6, 0, 1.35, 13.5, 6.5);
+        spire(9.4, 9.6, 0, 1.35, 13.5, 6.5);
+        spire(-16.6, 9, 0, 1.0, 9.5, 4.8);
+        spire(16.6, 9, 0, 1.0, 9.5, 4.8);
+        solid(-9.4, CASTLE.z + 9.6, 1.6);
+        solid(9.4, CASTLE.z + 9.6, 1.6);
+        solid(-16.6, CASTLE.z + 9, 1.3);
+        solid(16.6, CASTLE.z + 9, 1.3);
+      }
       await tower('wall_straight_gate', 0, 14, 6.4, 3, { finial: false });
       let wall = null;
       for (const x of [-12.8, 12.8]) wall = await tower('wall_straight', x, 14, 6.4, 3.4, { finial: false });
@@ -588,8 +663,8 @@ export async function buildWorld(scene, loader, base = './models') {
   // ---- the lands around the hub, and their names over the paths ----
   const blocked = (x, z, margin = 0) => onWalkway(x, z, margin) || colliders.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + margin);
   const chests = [];
-  await dressLands({ scene, put, solid, random, gold, shared, bulbs, bulbTones, lampSpots, animated, lightString, balloonBunch, onWalkway, onPath, blocked, batch, chests });
-  const sets = await buildSets({ scene, put, solid, random, lampSpots, batch });
+  await dressLands({ scene, put, solid, random, gold, shared, bulbs, bulbTones, lampSpots, animated, lightString, balloonBunch, onWalkway, onPath, blocked, batch, chests, swaySkin });
+  const sets = await buildSets({ scene, put, solid, random, lampSpots, batch, swaySkin });
   for (const [name, path, distance] of ARCHES) {
     const spot = alongPath(path, distance);
     const arch = nameArch(name, { width: spot.width + 1.6 });
@@ -618,7 +693,7 @@ export async function buildWorld(scene, loader, base = './models') {
     const mainStreet = z > -36 && z < 50 && Math.abs(x) < 17;
     if (mainStreet || blocked(x, z, 3.2)) continue;
     const scale = random.range(5, 8);
-    await put('hex', random.pick(['tree_single_A', 'tree_single_B', 'tree_single_A']), x, z, scale, random() * 6.28);
+    await put('hex', random.pick(['tree_single_A', 'tree_single_B', 'tree_single_A']), x, z, scale, random() * 6.28, 0, { skin: await swaySkin('hex', 'tree_single_A') });
     solid(x, z, 0.5);
     trees += 1;
   }
@@ -626,7 +701,7 @@ export async function buildWorld(scene, loader, base = './models') {
   for (let i = 0; i < 40; i += 1) {
     const a = (i / 40) * Math.PI * 2 + random.range(-0.08, 0.08);
     const r = random.range(128, 146);
-    await put('hex', random.pick(['trees_A_large', 'trees_B_large', 'trees_A_medium', 'trees_B_medium']), CENTER.x + Math.cos(a) * r, CENTER.z + Math.sin(a) * r, random.range(6, 9), random() * 6.28, 0, { cast: false });
+    await put('hex', random.pick(['trees_A_large', 'trees_B_large', 'trees_A_medium', 'trees_B_medium']), CENTER.x + Math.cos(a) * r, CENTER.z + Math.sin(a) * r, random.range(6, 9), random() * 6.28, 0, { cast: false, skin: await swaySkin('hex', 'tree_single_A') });
   }
   for (let i = 0; i < 24; i += 1) {
     const a = (i / 24) * Math.PI * 2 + random.range(-0.1, 0.1);

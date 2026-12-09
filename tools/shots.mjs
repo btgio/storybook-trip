@@ -496,6 +496,86 @@ if (want('voices')) {
   console.log('after removing Anya:', await g(async () => window.__game.debug.voices.has('anya')));
   await page.click('.panel.open .close', { force: true });
 }
+if (want('cannon')) {
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  const toGate = () => g(() => { const d = window.__game.debug; const ride = d.rides[4]; d.hero.root.position.set(ride.gate.x, ride.gate.y, ride.gate.z); Object.assign(d.air, { y: ride.gate.y, vy: 0, grounded: true }); d.view.yaw = -Math.PI / 2; });
+  const play = async (level, auto, label) => {
+    await shot(null, null);
+    await toGate();
+    await page.waitForTimeout(2500);
+    if (label === 'one') await page.screenshot({ path: 'clips/shot-cannon-gate.jpg', type: 'jpeg', quality: 88 });
+    console.log('button at the gate:', await g(() => (document.querySelector('.board').classList.contains('show') ? document.querySelector('.board').textContent : 'none')));
+    await page.click('.board', { force: true });
+    await page.waitForTimeout(600);
+    await page.click(`.levels .tile:nth-child(${level})`, { force: true });
+    await g(([a]) => { const d = window.__game.debug; d.rides[4].auto(a); d.speed = 2; }, [auto]);
+    if (label) await snap(`cannon-${label}-a`, 9000);
+    if (label) await snap(`cannon-${label}-b`, 7000);
+    await page.waitForFunction(() => !window.__game.debug.riding.ride, null, { timeout: 500000 });
+    await g(() => { window.__game.debug.speed = 1; });
+    await page.waitForTimeout(900);
+    console.log(`level ${level}${auto ? ' (perfect play)' : ' (no input)'}:`, await g(() => [document.querySelector('.medal h2').textContent, document.querySelector('.medal .line').textContent, document.querySelector('.medal .extra').textContent].join(' | ')), '| hero at', await g(() => { const p = window.__game.debug.hero.root.position; return [p.x, p.y, p.z].map((n) => +n.toFixed(1)).join(', '); }));
+    await page.click('.medal .close', { force: true });
+  };
+  await play(1, true, 'one');
+  await play(2, false, null);
+  await play(3, true, 'three');
+  console.log('saved:', await g(() => localStorage.getItem('omft.lagoon')), '| sky (0 is day):', await g(() => window.__game.debug.sky.target));
+}
+if (want('cannonlook')) {
+  // One un-played minute of level 1, to see what she sees.
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  await shot(null, null);
+  await g(() => { const d = window.__game.debug; const ride = d.rides[4]; d.hero.root.position.set(ride.gate.x, ride.gate.y, ride.gate.z); Object.assign(d.air, { y: ride.gate.y, vy: 0, grounded: true }); });
+  await page.waitForTimeout(2500);
+  await page.click('.board', { force: true });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: 'clips/shot-cannon-levels.jpg', type: 'jpeg', quality: 88 });
+  await page.click('.levels .tile:nth-child(1)', { force: true });
+  await g(() => { window.__game.debug.speed = 3; });
+  await snap('cannon-look-a', 12000);
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(2500);
+  await page.keyboard.up('ArrowRight');
+  for (let i = 0; i < 6; i += 1) { await g(() => window.__game.debug.wand()); await page.waitForTimeout(500); }
+  await snap('cannon-look-b', 400);
+  await g(() => window.__game.debug.rides[4].auto(true));
+  await snap('cannon-look-c', 2500);
+  await page.waitForFunction(() => !window.__game.debug.riding.ride, null, { timeout: 300000 });
+  await g(() => { window.__game.debug.speed = 1; });
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: 'clips/shot-cannon-medal.jpg', type: 'jpeg', quality: 88 });
+  await page.click('.medal .close', { force: true });
+}
+if (want('quests')) {
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  await shot(null, null);
+  const meet = async (id) => {
+    await g((fid) => { const d = window.__game.debug; const f = d.friends.list.find((x) => x.id === fid); d.hero.root.position.set(f.x + 1.5, f.y, f.z + 1.6); Object.assign(d.air, { y: f.y, vy: 0, grounded: true }); f.rest = 0; }, id);
+    await page.waitForTimeout(2200);
+    const label = await g(() => (document.querySelector('.board').classList.contains('show') ? document.querySelector('.board').textContent : 'none'));
+    await page.click('.board', { force: true });
+    await page.waitForTimeout(1200);
+    return label;
+  };
+  console.log('meet Annie:', await meet('annie'), '| card job:', await g(() => document.querySelector('.autograph .job').textContent));
+  await page.screenshot({ path: 'clips/shot-quest-card.jpg', type: 'jpeg', quality: 88 });
+  await page.click('.autograph .close', { force: true });
+  console.log('pill:', await g(() => document.querySelector('.pill.quest').textContent));
+  await g(() => { const d = window.__game.debug; d.questAdd('annie'); d.questAdd('annie'); });
+  console.log('pill after two chests:', await g(() => document.querySelector('.pill.quest').textContent));
+  console.log('talk again:', await meet('annie'), '| toast:', await g(() => document.querySelector('.toast').textContent));
+  await g(() => window.__game.debug.questAdd('annie'));
+  await page.waitForTimeout(600);
+  console.log('pill when done:', await g(() => document.querySelector('.pill.quest').textContent), '| toast:', await g(() => document.querySelector('.toast').textContent));
+  await snap('quest-ready', 600);
+  const before = await g(() => Number(localStorage.getItem('omft.coins') || 0));
+  console.log('collect:', await meet('annie'), '| toast:', await g(() => document.querySelector('.toast').textContent), '| coins', before, '->', await g(() => localStorage.getItem('omft.coins')));
+  console.log('saved:', await g(() => localStorage.getItem('omft.quests')), '| pill shown:', await g(() => document.querySelector('.pill.quest').classList.contains('show')));
+  await page.click('.pill.book', { force: true });
+  await snap('quest-book', 700);
+  await page.click('.book .close', { force: true });
+}
 if (want('jump')) {
   await shot(null, null);
   await page.evaluate(() => { const g = window.__game.debug; g.hero.root.position.set(-12.6, 0, -25); g.view.yaw = -Math.PI / 2; g.speed = 3; });

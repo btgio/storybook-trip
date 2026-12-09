@@ -140,6 +140,22 @@ moments: Anya and Peepaw at the goodbye hug and when she walks up to them, Mama 
 after a ride, Cousin at his cart, and her sister's giggle during the flight. Recordings
 are stored only on that iPad, beside the photos, and the mute button silences them.
 
+**D-029 A drawn look on top of the models.** Three small shader additions (style.js): a
+rim of light on every solid thing (warm by day, cool by night), trees and palms that
+sway, and a repeating detail picture on the ground so paving and grass stay sharp under
+the camera. The castle gains nine slender spires of the game's own making, stepping up
+to one tall point, with lit windows. It remains an original design: a blocky keep with
+timber galleries and plain cone-roofed spires, not a copy of any real or film castle.
+
+**D-030 Pirate Lagoon is a star cannon.** The lake is too small to sail round, so the
+ride is a balloon gallery from the ship's deck: aim with the stick, tap the wand to
+fire a star. Three levels with medals, as on the coaster. It fires stars at balloons
+and nothing else.
+
+**D-031 Jobs from the park friends.** Meeting a friend gives one job (win a medal on the
+cannon, catch coins while wading, open chests, catch parade stars). A pill on screen
+tracks it; going back when it is done pays coins and stars the friend's page.
+
 ## Proposed
 
 (none)

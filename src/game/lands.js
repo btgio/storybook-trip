@@ -42,7 +42,7 @@ export async function dressLands(tools) {
   // A palm tree of about this height, leaning whichever way it likes.
   const palm = async (x, z, height) => {
     const kind = random.pick([1, 2, 3]);
-    await put('pirate', `PalmTree_${kind}`, x, z, height / (kind === 1 ? 3.6 : 2.7), random() * 6.28);
+    await put('pirate', `PalmTree_${kind}`, x, z, height / (kind === 1 ? 3.6 : 2.7), random() * 6.28, 0, { skin: await tools.swaySkin('pirate', 'PalmTree_1') });
     solid(x, z, 0.4);
   };
 
@@ -81,7 +81,7 @@ export async function dressLands(tools) {
     const land = LANDS.frontier;
     const redRock = shared.get('hex').clone();
     redRock.color = new THREE.Color('#ff9460');
-    for (const [a, d, s] of [[3.5, 30, 15], [2.7, 27, 12], [4.2, 26, 11], [3.1, 44, 19]]) {
+    for (const [a, d, s] of [[3.5, 30, 15], [2.7, 27, 12], [3.95, 36, 11], [3.1, 44, 19]] /* the third stands well back from the lake, clear of the star cannon's view */) {
       await around(land, 'mountain_B', a, d, s, s * 0.6, { face: false, options: { skin: redRock, cast: false } });
     }
     try {
@@ -331,6 +331,7 @@ export async function dressLands(tools) {
       const x = LAKE.x + Math.cos(a) * d;
       const z = LAKE.z + Math.sin(a) * d;
       if (tools.onPath(x, z, 3) || tools.blocked(x, z, 0.8) || Math.hypot(x - PIER.from, z - PIER.z) < 6) continue;
+      if (Math.cos(a) < -0.45) continue; // the west shore stays open: the star cannon fires that way
       await palm(x, z, random.range(5.5, 8));
     }
     lampSpots.push({ x: SHIP.x, y: 4, z: SHIP.z, size: 16, tone: [1, 0.75, 0.4] });
