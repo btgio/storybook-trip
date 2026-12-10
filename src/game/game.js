@@ -587,7 +587,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         <button class="wide pick" data-q="auto">Auto</button>
         <button class="wide pick" data-q="full">Full</button>
         <button class="wide pick" data-q="light">Light</button>
-        <span class="now"></span>
+        <span class="now quality-now"></span>
       </div>
       <div class="foot">
         <button class="wide reset">Hide the Star Keys again</button>
@@ -761,7 +761,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   }
   showQuality = () => {
     panel.querySelectorAll('.drawing .pick').forEach((button) => button.classList.toggle('on', button.dataset.q === quality.choice));
-    panel.querySelector('.drawing .now').textContent = quality.choice === 'auto' ? (quality.light ? 'Auto chose Light: this iPad runs smoother without the glow.' : 'Auto is using Full.') : quality.choice === 'light' ? 'Lighter drawing: no glow, softer shadows, smoother on older iPads.' : 'Full drawing with glow.';
+    panel.querySelector('.quality-now').textContent = quality.choice === 'auto' ? (quality.light ? 'Auto chose Light: this iPad runs smoother without the glow.' : 'Auto is using Full.') : quality.choice === 'light' ? 'Lighter drawing: no glow, softer shadows, smoother on older iPads.' : 'Full drawing with glow.';
   };
   panel.querySelectorAll('.drawing .pick').forEach((button) => {
     button.addEventListener('click', () => {
