@@ -576,6 +576,72 @@ if (want('quests')) {
   await snap('quest-book', 700);
   await page.click('.book .close', { force: true });
 }
+if (want('memories')) {
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  console.log('easel places found:', await g(() => window.__game.debug.memories.spots.length));
+  await page.click('.gear', { force: true });
+  const chooser = page.waitForEvent('filechooser');
+  await page.click('.add-photos', { force: true });
+  await (await chooser).setFiles(['/tmp/testphotos/a.jpg', '/tmp/testphotos/b.jpg', '/tmp/testphotos/c.jpg']);
+  await page.waitForFunction(() => window.__game.debug.memories.count() === 3, null, { timeout: 60000 });
+  await page.waitForTimeout(1500);
+  console.log('panel:', await g(() => document.querySelector('.photos-now').textContent));
+  await page.evaluate(() => { const sheet = document.querySelector('.panel.open .sheet'); sheet.scrollTop = sheet.scrollHeight; });
+  await page.screenshot({ path: 'clips/shot-memories-panel.jpg', type: 'jpeg', quality: 88 });
+  await page.click('.panel.open .close', { force: true });
+  const spots = await g(() => window.__game.debug.memories.spots.map((s) => ({ x: s.x, z: s.z, sx: s.sx, sz: s.sz, live: s.live })));
+  console.log('easels showing:', spots.filter((s) => s.live).length, 'at', spots.filter((s) => s.live).map((s) => `${s.x.toFixed(0)},${s.z.toFixed(0)}`).join(' | '));
+  for (let i = 0; i < 2; i += 1) {
+    const s = spots[i];
+    await shot(null, null);
+    await g(([x, z, ex, ez]) => { const d = window.__game.debug; d.hero.root.position.set(x, 0, z); Object.assign(d.air, { y: 0, vy: 0, grounded: true }); d.view.yaw = Math.atan2(ex - x, ez - z); }, [s.sx, s.sz, s.x, s.z]);
+    await shot([s.sx + (s.sx - s.x) * 2.2 + 1.2, 2.3, s.sz + (s.sz - s.z) * 2.2 + 0.8], [s.x, 1.9, s.z]);
+    await snap(`memories-easel-${i}`, 2500);
+    await shot(null, null);
+    await page.waitForTimeout(500);
+    console.log('button:', await g(() => (document.querySelector('.board').classList.contains('show') ? document.querySelector('.board').textContent : 'none')));
+    await page.click('.board', { force: true });
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: `clips/shot-memories-look-${i}.jpg`, type: 'jpeg', quality: 88 });
+    await page.click('.memory .close', { force: true });
+  }
+  console.log('found:', await g(() => window.__game.debug.memories.found()), 'coins', await g(() => localStorage.getItem('omft.coins')));
+  await page.reload();
+  await page.waitForFunction(() => window.__game, null, { timeout: 180000 });
+  console.log('after reopening: photos', await g(() => window.__game.debug.memories.count()), 'found', await g(() => window.__game.debug.memories.found()));
+  await g(() => window.__game.debug.skipIntro());
+  await g(() => window.__game.debug.memories.clear());
+  console.log('after removing all: easels showing', await g(() => window.__game.debug.memories.spots.filter((s) => s.live).length));
+}
+if (want('backup')) {
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  await page.click('.gear', { force: true });
+  // Rename her sister, then save a backup (this browser has no share sheet, so it downloads).
+  const rows = await g(() => [...document.querySelectorAll('.panel .row .who input')].map((el) => el.value));
+  console.log('names:', rows.join(', '));
+  await page.fill(`.panel .row:nth-child(${rows.indexOf('Nae Nae') + 1}) .who input`, 'Linnea');
+  await page.keyboard.press('Tab');
+  await g(() => { localStorage.setItem('omft.coins', '77'); Object.defineProperty(navigator, 'canShare', { value: undefined }); }); // no share sheet here: take the download path
+  const download = page.waitForEvent('download', { timeout: 150000 });
+  await page.click('.save-backup', { force: true });
+  const file = await download;
+  await file.saveAs('/tmp/testphotos/backup.json');
+  await page.waitForTimeout(800);
+  console.log('backup:', await g(() => document.querySelector('.backup-now').textContent));
+  await page.evaluate(() => { const sheet = document.querySelector('.panel.open .sheet'); sheet.scrollTop = sheet.scrollHeight; });
+  await page.screenshot({ path: 'clips/shot-backup-panel.jpg', type: 'jpeg', quality: 88 });
+  // Wipe progress, then restore from the file.
+  await g(() => { localStorage.setItem('omft.coins', '0'); localStorage.removeItem('omft.names'); });
+  const chooser = page.waitForEvent('filechooser');
+  await page.click('.load-backup', { force: true });
+  await (await chooser).setFiles('/tmp/testphotos/backup.json');
+  await page.waitForFunction(() => /Restored|could not/.test(document.querySelector('.backup-now').textContent), null, { timeout: 150000 });
+  console.log('restore:', await g(() => document.querySelector('.backup-now').textContent));
+  await page.waitForTimeout(3000);
+  await page.waitForFunction(() => window.__game, null, { timeout: 180000 });
+  console.log('after restore: coins', await g(() => localStorage.getItem('omft.coins')), '| names', await g(() => localStorage.getItem('omft.names')), '| row shows', await g(() => [...document.querySelectorAll('.panel .row .who input')].map((el) => el.value).join(', ')));
+  await g(() => { localStorage.removeItem('omft.names'); window.__game.debug.skipIntro(); });
+}
 if (want('jump')) {
   await shot(null, null);
   await page.evaluate(() => { const g = window.__game.debug; g.hero.root.position.set(-12.6, 0, -25); g.view.yaw = -Math.PI / 2; g.speed = 3; });

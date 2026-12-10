@@ -156,6 +156,17 @@ and nothing else.
 cannon, catch coins while wading, open chests, catch parade stars). A pill on screen
 tracks it; going back when it is done pays coins and stars the friend's page.
 
+**D-032 Memory easels.** Up to ten real photos from the trip stand on easels beside the
+paths. A grown-up adds them in the gear panel; they are shrunk to 1024 pixels and kept
+only on that iPad. Easels appear only for photos that exist. Looking at one shows it
+large, pays three coins the first time, and finding them all pays twenty.
+
+**D-033 Names and a backup file.** Each person's name can be changed in the gear panel
+(it applies the next time the game opens). "Save a backup file" writes the faces,
+voices, trip photos and all progress to one file through the iPad's share sheet (or a
+download); "Restore from a file" puts it back. The story video is not included because
+of its size. The game itself still sends nothing anywhere.
+
 ## Proposed
 
 (none)

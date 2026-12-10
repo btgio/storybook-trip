@@ -215,6 +215,54 @@ async function toWorkCanvas(source) {
   return canvas;
 }
 
+// Several photos at once (the trip photos shown on easels round the park).
+export function pickPhotos() {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.multiple = true;
+    input.style.display = 'none';
+    document.body.appendChild(input);
+    input.addEventListener('change', () => {
+      const files = [...(input.files || [])];
+      input.remove();
+      resolve(files);
+    });
+    input.addEventListener('cancel', () => {
+      input.remove();
+      resolve([]);
+    });
+    input.click();
+  });
+}
+
+// A photo made small enough to keep: a JPEG no bigger than `max` on its long side, as text.
+export async function shrinkPhoto(file, max = 1024) {
+  const work = await toWorkCanvas(file);
+  const scale = Math.min(1, max / Math.max(work.width, work.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(work.width * scale));
+  canvas.height = Math.max(1, Math.round(work.height * scale));
+  canvas.getContext('2d').drawImage(work, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.86);
+}
+
+// The trip photos: a list of pictures (as text), kept in the same private storage as the faces.
+export const memoryStore = {
+  async get() {
+    try {
+      const saved = await tx('readonly', (store) => store.get('memories'));
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  },
+  async set(list) {
+    await tx('readwrite', (store) => store.put(list, 'memories'));
+  },
+};
+
 // ---- lining the head up ---------------------------------------------------------
 
 function eggPath(g, size, shape) {

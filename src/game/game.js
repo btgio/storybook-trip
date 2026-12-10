@@ -9,15 +9,17 @@ import { createAudio } from './audio.js';
 import { CART_STOP, COUSIN_SPOT, TREATS, buildCart, makeTreatPopup } from './cart.js';
 import { createCoins } from './coins.js';
 import { createDino } from './dino.js';
-import { adjustFace, faceStore, mediaStore, pickPhoto } from './faces.js';
+import { adjustFace, faceStore, mediaStore, pickPhoto, pickPhotos } from './faces.js';
 import { glowUniforms, makeGlow, makeSparkles } from './glow.js';
 import { createInput } from './input.js';
 import { createLooks } from './looks.js';
 import { LOOKS, makePerson } from './people.js';
 import { createParade } from './parade.js';
+import { createMemories } from './memories.js';
 import { createPet } from './pet.js';
 import { createPrologue } from './prologue.js';
 import { createRaptors } from './raptors.js';
+import { makeBackup, restoreBackup, saveFile } from './backup.js';
 import { QUESTS, createBook, createFriends } from './friends.js';
 import { buildPlayground } from './playground.js';
 import { createCarousel } from './rides/carousel.js';
@@ -65,6 +67,15 @@ const SPARK_TONES = ['#ff5fa2', '#ffb300', '#35c4e8', '#b05cff', '#ff7a3d'].map(
 const FIRE_TONES = ['#ff5a7a', '#ffd24a', '#6fd6ff', '#b98cff', '#7dffb0', '#ff9a4a', '#ffffff'].map((tone) => new THREE.Color(tone));
 
 export async function createGame({ canvas, ui, onProgress = () => {} }) {
+  // Names a grown-up has changed in the gear panel replace the built-in ones.
+  const savedNames = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('omft.names')) || {};
+    } catch {
+      return {};
+    }
+  })();
+  for (const member of [...FAMILY, ...OTHERS]) if (typeof savedNames[member.id] === 'string' && savedNames[member.id].trim()) member.name = savedNames[member.id].trim().slice(0, 14);
   const audio = createAudio();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -518,6 +529,32 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
 
   const voices = createVoices({ isMuted: () => audio.isMuted() });
 
+  // ---- memory easels: real trip photos beside the paths ----
+  const memories = await createMemories({
+    scene,
+    ui,
+    blocked: (x, z, r) => world.colliders.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + r),
+    addSolid: (spot) => {
+      if (!spot.block) {
+        spot.block = { x: spot.x, z: spot.z, r: 0.7 };
+        world.colliders.push(spot.block);
+      }
+    },
+    onFirstLook: (index, found, total) => {
+      addCoins(3);
+      audio.treasure();
+      if (found >= total && total > 1) {
+        setTimeout(() => {
+          addCoins(20);
+          audio.fanfare();
+          toast(`You found all ${total} photos!  +20 coins`, 5);
+        }, 1800);
+      } else {
+        toast(`A photo from the trip!  ${found} of ${total} found`, 4);
+      }
+    },
+  });
+
   // ---- grown-ups' panel: family faces ----
   const panel = document.createElement('div');
   panel.className = 'panel';
@@ -527,6 +564,18 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       <p>Pick a photo for each person, then fit the whole head inside the outline. A clear, front-on photo works best. Photos stay on this iPad and are never sent anywhere.</p>
       <div class="voicehint">🎙 records up to six seconds of that person's real voice, kept only on this iPad. Ideas: Anya and Peepaw say goodbye (it plays at the hug in the story), Mama and Papa cheer "Great job!" (after a ride), Cousin says hello (at his cart), and a giggle from her sister (on the flight).</div>
       <div class="rows"></div>
+      <div class="drawing backup">
+        <span class="label">Backup</span>
+        <button class="wide save-backup">Save a backup file</button>
+        <button class="wide load-backup">Restore from a file</button>
+        <span class="now backup-now">A backup holds the faces, voices, trip photos and her progress (not the story video, which can be very large). Keep it somewhere safe in case the iPad is replaced.</span>
+      </div>
+      <div class="drawing tripphotos">
+        <span class="label">Trip photos</span>
+        <button class="wide add-photos">Add photos</button>
+        <button class="wide clear-photos">Remove all</button>
+        <span class="now photos-now"></span>
+      </div>
       <div class="drawing storyvideo">
         <span class="label">Story video</span>
         <button class="wide choose-video">Choose video</button>
@@ -552,7 +601,23 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     const row = document.createElement('div');
     row.className = 'row';
     row.innerHTML = `<span class="who"></span><button class="wide choose">Choose photo</button><button class="wide remove">No photo</button><span class="voice"><button class="round rec" aria-label="Record voice">🎙</button><button class="round hear" aria-label="Play voice">▶</button><button class="round unvoice" aria-label="Remove voice">✕</button></span>`;
-    row.querySelector('.who').textContent = person.name;
+    // The name can be changed: it is used in the story, the book and the messages.
+    {
+      const who = row.querySelector('.who');
+      who.innerHTML = '<input type="text" maxlength="14" aria-label="Name">';
+      const input = who.querySelector('input');
+      input.value = person.name;
+      input.addEventListener('change', () => {
+        const name = input.value.trim().slice(0, 14);
+        if (!name) {
+          input.value = person.name;
+          return;
+        }
+        savedNames[person.id] = name;
+        localStorage.setItem('omft.names', JSON.stringify(savedNames));
+        toast(`${name} it is. The new name shows everywhere the next time the game is opened.`, 5);
+      });
+    }
     // A few seconds of this person's real voice (not for Marella herself: she is the player).
     {
       const box = row.querySelector('.voice');
@@ -621,6 +686,54 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       await person.setFace(null);
     });
     rows.appendChild(row);
+  }
+  // A backup file to keep, and to restore from.
+  {
+    const now = panel.querySelector('.backup-now');
+    const ids = [...FAMILY, ...OTHERS].map((member) => member.id);
+    panel.querySelector('.save-backup').addEventListener('click', async () => {
+      now.textContent = 'Making the backup…';
+      try {
+        const file = await makeBackup(ids);
+        const how = await saveFile(file);
+        now.textContent = how === 'cancelled' ? 'No backup was saved.' : `Backup made (${(file.size / 1048576).toFixed(1)} MB): ${file.name}. Keep it in Files or send it to yourself.`;
+      } catch (error) {
+        now.textContent = `The backup could not be made (${reason(error)}).`;
+      }
+    });
+    panel.querySelector('.load-backup').addEventListener('click', async () => {
+      const file = await pickPhoto('application/json,.json');
+      if (!file) return;
+      try {
+        const done = await restoreBackup(file);
+        now.textContent = `Restored ${done.faces} faces, ${done.voices} voices and ${done.photos} photos. The game will now reopen.`;
+        setTimeout(() => window.location.reload(), 2200);
+      } catch (error) {
+        now.textContent = `That file could not be used (${reason(error)}).`;
+      }
+    });
+  }
+  // Real photos from the trip, shown on easels beside the paths for her to find.
+  {
+    const now = panel.querySelector('.photos-now');
+    const show = () => {
+      const n = memories.count();
+      now.textContent = n ? `${n} photo${n === 1 ? ' is' : 's are'} on easels beside the paths (room for ${memories.capacity()}). She has found ${memories.found()}.` : `No trip photos yet. Add up to ${memories.capacity()}: each one stands on an easel beside a path for her to find. They stay on this iPad.`;
+    };
+    panel.querySelector('.add-photos').addEventListener('click', async () => {
+      const files = await pickPhotos();
+      if (!files.length) return;
+      now.textContent = 'Adding the photos…';
+      const kept = await memories.add(files);
+      show();
+      if (kept < files.length) toast(`${kept} of ${files.length} photos were added (there is room for ${memories.capacity()}).`, 6);
+    });
+    panel.querySelector('.clear-photos').addEventListener('click', async () => {
+      await memories.clear();
+      show();
+    });
+    hud.querySelector('.gear').addEventListener('click', show);
+    show();
   }
   // The "best day" video that plays when she opens the hotel room door in the story.
   {
@@ -1018,8 +1131,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     boardEl.classList.remove('show');
     riding.near = null;
   }
-  // Places where a big button appears: each ride's gate, the cart, each friend, and the story's two.
+  // Places where a big button appears: each ride's gate, the cart, each friend, the photos, and the story's two.
   const stops = [
+    ...memories.stops(),
     ...story.stops(),
     ...friends.list.map((friend) => ({ x: friend.x, z: friend.z, y: friend.y, reach: 3, label: () => friendLabel(friend), go: () => meetFriend(friend), ready: () => time >= (friend.rest || 0) })),
     ...rides.map((ride) => ({ x: ride.gate.x, z: ride.gate.z, y: ride.gate.y || 0, reach: 3, label: `${ride.icon} Ride!`, go: () => (ride.levels ? chooseLevel(ride) : startRide(ride)) })),
@@ -1739,6 +1853,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     debug: Object.assign(debug, {
       sky,
       quality,
+      memories,
       quests,
       questAdd,
       voices,
