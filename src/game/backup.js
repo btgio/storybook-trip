@@ -13,6 +13,16 @@ const toText = (blob) =>
     reader.readAsDataURL(blob);
   });
 
+// Turns saved text ("data:<type>;base64,<bytes>") back into the bytes it stands for.
+function toBlob(text) {
+  const [head, body] = text.split(',');
+  const type = (head.match(/^data:([^;]+)/) || [])[1] || 'application/octet-stream';
+  const raw = atob(body);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+  return new Blob([bytes], { type });
+}
+
 // `ids` are the family members' ids.
 export async function makeBackup(ids) {
   const data = { app: 'our-magical-family-trip', version: 1, made: new Date().toISOString(), settings: {}, faces: {}, voices: {}, photos: [] };
@@ -68,7 +78,7 @@ export async function restoreBackup(file) {
   }
   let voices = 0;
   for (const [id, text] of Object.entries(data.voices || {})) {
-    await mediaStore.set(`voice:${id}`, await (await fetch(text)).blob());
+    await mediaStore.set(`voice:${id}`, toBlob(text));
     voices += 1;
   }
   if (Array.isArray(data.photos)) await memoryStore.set(data.photos);

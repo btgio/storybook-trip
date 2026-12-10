@@ -642,6 +642,32 @@ if (want('backup')) {
   console.log('after restore: coins', await g(() => localStorage.getItem('omft.coins')), '| names', await g(() => localStorage.getItem('omft.names')), '| row shows', await g(() => [...document.querySelectorAll('.panel .row .who input')].map((el) => el.value).join(', ')));
   await g(() => { localStorage.removeItem('omft.names'); window.__game.debug.skipIntro(); });
 }
+if (want('backupvoice')) {
+  // A recorded voice survives a round trip through the backup file.
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  await page.click('.gear', { force: true });
+  const names = await g(() => [...document.querySelectorAll('.panel .row .who input')].map((el) => el.value));
+  const row = `.panel .row:nth-child(${names.indexOf('Anya') + 1})`;
+  await page.click(`${row} .rec`, { force: true });
+  await page.waitForTimeout(2500);
+  await page.click(`${row} .rec`, { force: true });
+  await page.waitForFunction(() => !window.__game.debug.voices.isRecording(), null, { timeout: 60000 });
+  await g(() => Object.defineProperty(navigator, 'canShare', { value: undefined }));
+  const download = page.waitForEvent('download', { timeout: 150000 });
+  await page.click('.save-backup', { force: true });
+  await (await download).saveAs('/tmp/testphotos/backup-voice.json');
+  await g(() => window.__game.debug.voices.remove('anya'));
+  console.log('voice removed:', !(await g(() => window.__game.debug.voices.has('anya'))));
+  const chooser = page.waitForEvent('filechooser');
+  await page.click('.load-backup', { force: true });
+  await (await chooser).setFiles('/tmp/testphotos/backup-voice.json');
+  await page.waitForFunction(() => /Restored|could not/.test(document.querySelector('.backup-now').textContent), null, { timeout: 150000 });
+  console.log('restore:', await g(() => document.querySelector('.backup-now').textContent));
+  await page.waitForTimeout(3500);
+  await page.waitForFunction(() => window.__game, null, { timeout: 180000 });
+  console.log('voice back after restore:', await g(() => window.__game.debug.voices.has('anya')), '| plays:', await g(() => window.__game.debug.voices.play('anya')));
+  await g(() => { window.__game.debug.voices.remove('anya'); window.__game.debug.skipIntro(); });
+}
 if (want('jump')) {
   await shot(null, null);
   await page.evaluate(() => { const g = window.__game.debug; g.hero.root.position.set(-12.6, 0, -25); g.view.yaw = -Math.PI / 2; g.speed = 3; });
