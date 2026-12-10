@@ -1617,7 +1617,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     story.update(dt);
     if (world.sets.marker && world.sets.marker.visible) {
       world.sets.marker.rotation.y = time * 2;
-      world.sets.marker.position.y = 3.4 + Math.sin(time * 2.4) * 0.2;
+      world.sets.marker.position.y = (world.sets.marker.userData.y || 3.4) + Math.sin(time * 2.4) * 0.2;
     }
     if (playing && !riding.ride && !story.active()) {
       playClock += dt;

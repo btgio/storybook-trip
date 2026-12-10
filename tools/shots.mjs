@@ -668,6 +668,49 @@ if (want('backupvoice')) {
   console.log('voice back after restore:', await g(() => window.__game.debug.voices.has('anya')), '| plays:', await g(() => window.__game.debug.voices.play('anya')));
   await g(() => { window.__game.debug.voices.remove('anya'); window.__game.debug.skipIntro(); });
 }
+if (want('ridelevels')) {
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  for (const [index, name, key] of [[0, 'carousel', 'omft.carousel'], [1, 'flyers', 'omft.flyers'], [2, 'teacups', 'omft.teacups']].filter(([, n]) => !process.env.ONLY_RIDE || process.env.ONLY_RIDE === n)) {
+    await shot(null, null);
+    await g((i) => { const d = window.__game.debug; const ride = d.rides[i]; d.hero.root.position.set(ride.gate.x, 0, ride.gate.z + 0.4); Object.assign(d.air, { y: 0, vy: 0, grounded: true }); }, index);
+    await page.waitForTimeout(2500);
+    await page.click('.board', { force: true });
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `clips/shot-levels-${name}.jpg`, type: 'jpeg', quality: 88 });
+    await page.click('.levels .tile:nth-child(1)', { force: true });
+    await g(() => { window.__game.debug.speed = 4; });
+    if (name === 'flyers') await page.keyboard.down('ArrowUp');
+    if (name === 'teacups') await page.keyboard.down('ArrowRight');
+    let done = false;
+    page.waitForFunction(() => !window.__game.debug.riding.ride, null, { timeout: 500000 }).then(() => { done = true; }).catch(() => { done = true; });
+    while (!done) {
+      if (name === 'carousel') await g(() => window.__game.debug.wand());
+      await page.waitForTimeout(350);
+    }
+    await page.keyboard.up('ArrowUp');
+    await page.keyboard.up('ArrowRight');
+    await g(() => { window.__game.debug.speed = 1; });
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: `clips/shot-levels-${name}-medal.jpg`, type: 'jpeg', quality: 88 });
+    console.log(`${name}:`, await g(() => [document.querySelector('.medal h2').textContent, document.querySelector('.medal .line').textContent, document.querySelector('.medal .extra').textContent].join(' | ')), '| saved', await g((k) => localStorage.getItem(k), key));
+    await page.click('.medal .close', { force: true });
+  }
+}
+if (want('hotel')) {
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  await g(() => { const d = window.__game.debug; d.teleport(330, 133, Math.PI); });
+  await shot([330, 10, 152], [330, 6.5, 108]);
+  await snap('hotel-wide', 2500);
+  await shot([346, 3.2, 128], [338, 3.6, 110]);
+  await snap('hotel-door', 1500);
+  await night(1);
+  await shot([330, 10, 152], [330, 6.5, 108]);
+  await snap('hotel-night', 2500);
+  await shot(null, null);
+  await snap('hotel-play', 2500);
+  await night(0);
+  await g(() => { const d = window.__game.debug; d.teleport(0, 44, Math.PI); });
+}
 if (want('jump')) {
   await shot(null, null);
   await page.evaluate(() => { const g = window.__game.debug; g.hero.root.position.set(-12.6, 0, -25); g.view.yaw = -Math.PI / 2; g.speed = 3; });
@@ -742,7 +785,7 @@ for (const [index, name] of [[0, 'carousel'], [1, 'flyers'], [2, 'teacups'], [3,
   }, index);
   await snap(`${name}-gate`, 2500);
   await page.click('.board', { force: true });
-  if (name === 'kiddie') await page.click('.levels .tile:nth-child(1)', { force: true }); // the coaster asks which level
+  await page.click('.levels .tile:nth-child(1)', { force: true }); // every ride asks which level
   await snap(`${name}-1`, 5000);
   if (name === 'flyers') {
     await page.keyboard.down('ArrowUp');
@@ -787,7 +830,7 @@ for (const [index, name] of [[0, 'carousel'], [1, 'flyers'], [2, 'teacups'], [3,
   await page.evaluate(() => { const g = window.__game.debug; if (g.riding.ride.finished) g.speed = 8; else g.riding.since -= g.riding.ride.seconds - 4; });
   await page.waitForFunction(() => !window.__game.debug.riding.ride, null, { timeout: 240000 });
   await page.evaluate(() => { window.__game.debug.speed = 1; });
-  if (name === 'kiddie') await page.click('.medal .close', { force: true });
+  await page.click('.medal .close', { force: true });
   await snap(`${name}-after`, 1500);
   console.log('toast:', await page.evaluate(() => document.querySelector('.toast').textContent), 'stamps:', await page.evaluate(() => localStorage.getItem('omft.rides')));
 }

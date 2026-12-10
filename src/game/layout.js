@@ -21,9 +21,9 @@ HOME.box = { xMin: HOME.x - 13, xMax: HOME.x + 13, zMin: HOME.z - 5.5, zMax: HOM
 HOME.start = { x: HOME.x, z: HOME.z + 9 };
 HOME.folks = { x: HOME.x, z: HOME.z - 3.4 }; // where Anya and Peepaw wait
 export const HOTEL = { x: 330, z: 120 };
-HOTEL.box = { xMin: HOTEL.x - 23, xMax: HOTEL.x + 23, zMin: HOTEL.z - 7.5, zMax: HOTEL.z + 19 };
+HOTEL.box = { xMin: HOTEL.x - 23, xMax: HOTEL.x + 23, zMin: HOTEL.z - 7.9, zMax: HOTEL.z + 19 };
 HOTEL.start = { x: HOTEL.x, z: HOTEL.z + 15 };
-HOTEL.door = { x: HOTEL.x + 11.5, z: HOTEL.z - 5.6 }; // in front of her room
+HOTEL.door = { x: HOTEL.x + 11.5, z: HOTEL.z - 6.4 }; // in front of her room, under the veranda
 export const CENTER = { x: -11, z: -37 }; // the middle of the park, for the scenery around it
 
 // Each land is a round clearing with a name.

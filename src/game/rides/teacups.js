@@ -4,6 +4,7 @@
 //
 // See carousel.js for what a ride must provide.
 
+import { levelKeeper } from './levels.js';
 import * as THREE from 'three';
 import { mergeInside } from '../bake.js';
 import { RIDE_PADS } from '../layout.js';
@@ -143,7 +144,13 @@ export function createTeacups({ scene, world }) {
   arrow.visible = false;
   scene.add(arrow);
 
-  const state = { turn: 0.25, target: 0.25, want: 1, meter: 0, filled: 0, pour: 0, spin: 0 };
+  const state = { turn: 0.25, target: 0.25, want: 1, meter: 0, filled: 0, pour: 0, spin: 0, flipped: false };
+  // `flip` is how likely the arrow is to change its mind halfway through a pot.
+  const keeper = levelKeeper('omft.teacups', [
+    { name: 'Tea Party', icon: '🫖', rate: 0.55, flip: 0, seconds: 42 },
+    { name: 'Dizzy Tea', icon: '💫', rate: 0.6, flip: 0.5, seconds: 42 },
+    { name: 'Midnight Tea', icon: '🌙', rate: 0.68, flip: 0.85, seconds: 45, night: true },
+  ], { goldAt: 0.55, silverAt: 0.28, unit: 'teapots', goldenNote: 'Gold on every level! The best tea party in the kingdom.' });
   const mine = cups[0];
   const spot = new THREE.Vector3();
 
@@ -172,8 +179,16 @@ export function createTeacups({ scene, world }) {
     icon: '🫖',
     gate,
     exit: { x: gate.x + toPath.x * 1.4, z: gate.z + toPath.z * 1.4, yaw: Math.atan2(-toPath.x, -toPath.z) },
-    seconds: 42,
-    hint: 'Spin the way the arrow points to fill the teapot!',
+    get seconds() {
+      return keeper.level().seconds;
+    },
+    levels: keeper.levels,
+    pick: keeper.pick,
+    // A perfect ride fills one pot every 1/rate seconds, with a moment lost at each change of arrow.
+    reward: () => keeper.reward(state.filled, (keeper.level().seconds - 5) * keeper.level().rate * 0.85),
+    get hint() {
+      return keeper.level().flip ? 'Spin the way the arrow points. Watch out: it can change its mind!' : 'Spin the way the arrow points to fill the teapot!';
+    },
     score: () => `${state.want > 0 ? '➡️' : '⬅️'} 🫖 ${state.filled}`,
     summary: () => (state.filled === 1 ? 'You filled 1 teapot!' : `You filled ${state.filled} teapots!`),
 
@@ -182,9 +197,10 @@ export function createTeacups({ scene, world }) {
       if (!riding) turnAll(dt, false, 0);
     },
 
-    begin({ people }) {
+    begin({ people, night }) {
       people.forEach((person) => person.sit(true));
-      Object.assign(state, { target: 0.4, want: 1, meter: 0, filled: 0, pour: 0, spin: 0 });
+      Object.assign(state, { target: 0.4, want: 1, meter: 0, filled: 0, pour: 0, spin: 0, flipped: false });
+      if (keeper.level().night && night) night(true);
       arrow.visible = true;
     },
 
@@ -192,9 +208,18 @@ export function createTeacups({ scene, world }) {
       if (t > this.seconds - 5) state.target = 0.15;
       turnAll(dt, true, move.x);
       // Spinning the right way fills the teapot.
-      if (Math.sign(move.x) === state.want && Math.abs(move.x) > 0.3) state.meter += dt * 0.55 * Math.abs(move.x);
+      if (Math.sign(move.x) === state.want && Math.abs(move.x) > 0.3) state.meter += dt * keeper.level().rate * Math.abs(move.x);
+      // On the harder levels the arrow may swing round once, halfway through a pot.
+      if (!state.flipped && state.meter >= 0.5) {
+        state.flipped = true;
+        if (Math.random() < keeper.level().flip) {
+          state.want = -state.want;
+          audio.boing();
+        }
+      }
       if (state.meter >= 1) {
         state.meter = 0;
+        state.flipped = false;
         state.filled += 1;
         state.pour = 1;
         state.want = -state.want;
@@ -229,7 +254,8 @@ export function createTeacups({ scene, world }) {
       look.set(spot.x, 1.9, spot.z);
     },
 
-    end({ people }) {
+    end({ people, night }) {
+      if (keeper.level().night && night) night(false);
       people.forEach((person) => person.sit(false));
       state.target = 0.25;
       state.meter = 0;

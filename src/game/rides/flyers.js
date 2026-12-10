@@ -5,6 +5,7 @@
 // The elephants are this game's own design, made from simple shapes.
 // See carousel.js for what a ride must provide.
 
+import { levelKeeper } from './levels.js';
 import * as THREE from 'three';
 import { mergeInside } from '../bake.js';
 import { makeGlow } from '../glow.js';
@@ -142,14 +143,21 @@ export function createFlyers({ scene, world }) {
   }
   scene.add(starGlow.points);
 
-  const state = { angle: 0, speed: 0.22, target: 0.22, caught: 0, lap: 0, trumpet: 0, lastSign: 0 };
+  const state = { angle: 0, speed: 0.22, target: 0.22, caught: 0, chances: 0, lap: 0, trumpet: 0, lastSign: 0 };
+  const keeper = levelKeeper('omft.flyers', [
+    { name: 'Lazy Clouds', icon: '☁️', speed: 0.78, tall: 1.5, wave: 2.5, seconds: 42 },
+    { name: 'Breezy Loops', icon: '💨', speed: 1.02, tall: 1.3, wave: 2.9, seconds: 42 },
+    { name: 'Moonlight Swoops', icon: '🌙', speed: 1.25, tall: 1.15, wave: 3.2, seconds: 45, night: true },
+  ], { goldAt: 0.65, silverAt: 0.3, goldenNote: 'Gold on every level! The elephants trumpet for you.' });
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const at = new THREE.Vector3();
   // Stars sit on a gentle wave that changes each time round, so there is a line to follow.
-  const starHeight = (angle, lap) => (LOW + HIGH) / 2 + Math.sin(angle * 2 + lap * 1.9) * 2.5 + Math.sin(angle * 3 + lap) * 0.6;
+  const starHeight = (angle, lap) => (LOW + HIGH) / 2 + Math.sin(angle * 2 + lap * 1.9) * keeper.level().wave + Math.sin(angle * 3 + lap) * 0.6;
   const placeStar = (star, i) => {
     star.height = starHeight(star.angle, state.lap);
     star.live = true;
+    star.passed = false;
+    star.ahead = false; // set once it has come round in front of her
     star.mesh.visible = true;
     star.mesh.position.set(center.x + Math.cos(star.angle) * RADIUS, star.height, center.z - Math.sin(star.angle) * RADIUS);
     starGlow.position.setXYZ(i, star.mesh.position.x, star.height, star.mesh.position.z);
@@ -206,7 +214,12 @@ export function createFlyers({ scene, world }) {
     icon: '🐘',
     gate,
     exit: { x: gate.x - 1.5, z: gate.z, yaw: Math.PI / 2 },
-    seconds: 42,
+    get seconds() {
+      return keeper.level().seconds;
+    },
+    levels: keeper.levels,
+    pick: keeper.pick,
+    reward: () => keeper.reward(state.caught, state.chances),
     hint: 'Push up to fly high, pull down to dip. Catch the stars!',
     score: () => `⭐ ${state.caught}`,
     summary: () => (state.caught === 1 ? 'You caught 1 star!' : `You caught ${state.caught} stars!`),
@@ -216,11 +229,13 @@ export function createFlyers({ scene, world }) {
       if (!riding) moveFlyers(dt, time, false, 0);
     },
 
-    begin({ people }) {
+    begin({ people, night }) {
       people.forEach((person) => person.sit(true));
       state.caught = 0;
+      state.chances = 0;
       state.lap = 0;
-      state.target = 0.78;
+      state.target = keeper.level().speed;
+      if (keeper.level().night && night) night(true);
       flyers[0].height = 3;
       flyers[0].speedY = 0;
       starGlow.setStrength(0.9);
@@ -239,11 +254,19 @@ export function createFlyers({ scene, world }) {
       const me = flyers[0];
       stars.forEach((star, i) => {
         const gap = wrap(star.angle - me.angle);
-        if (star.live) {
-          star.mesh.rotation.y += dt * 3;
-          if (Math.abs(gap) < 0.17 && Math.abs(star.height - me.height) < 1.5) {
+        if (star.live) star.mesh.rotation.y += dt * 3;
+        if (gap > 0.3) star.ahead = true;
+        if (star.live && !star.passed) {
+          if (!star.ahead) {
+            // Just put back behind her: it does not count until it comes round again.
+          } else if (gap < -0.2) {
+            star.passed = true; // she flew past this one
+            state.chances += 1;
+          } else if (Math.abs(gap) < 0.17 && Math.abs(star.height - me.height) < keeper.level().tall) {
             hideStar(star, i);
+            star.passed = true;
             state.caught += 1;
+            state.chances += 1;
             audio.chime(state.caught - 1);
             burst(star.mesh.position.x, star.height, star.mesh.position.z, 24, { speed: 3.5, size: 0.36, span: 0.9 });
           }
@@ -275,7 +298,8 @@ export function createFlyers({ scene, world }) {
       look.set(center.x + Math.cos(ahead) * (RADIUS - 0.6), me.height + 0.6, center.z - Math.sin(ahead) * (RADIUS - 0.6));
     },
 
-    end({ people }) {
+    end({ people, night }) {
+      if (keeper.level().night && night) night(false);
       people.forEach((person) => person.sit(false));
       state.target = 0.22;
       starGlow.setStrength(0);

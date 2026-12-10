@@ -21,6 +21,7 @@
 //         move { x, y } the stick, tap: true on a frame when the wand was pressed }
 // Every ride must give the player something to do, and can never be failed.
 
+import { levelKeeper } from './levels.js';
 import * as THREE from 'three';
 import { makeGlow } from '../glow.js';
 import { rideMarker, starGeometry } from '../shapes.js';
@@ -58,6 +59,13 @@ export function createCarousel({ scene, world }) {
   }
   scene.add(starGlow.points);
   let caught = 0;
+  let chances = 0; // how many times a star came within reach
+  let rest = 0; // on the harder levels a wave at nothing makes the wand rest a moment, so timing matters
+  const keeper = levelKeeper('omft.carousel', [
+    { name: 'Gentle Gallop', icon: '🎠', speed: 1.0, reach: 0.42, seconds: 32 },
+    { name: 'Quick Trot', icon: '💨', speed: 1.35, reach: 0.36, seconds: 34, rest: 0.5 },
+    { name: 'Starlight Whirl', icon: '🌙', speed: 1.7, reach: 0.3, seconds: 36, night: true, rest: 0.8 },
+  ], { goldAt: 0.65, silverAt: 0.3, goldenNote: 'Gold on every level! You are the star catcher.' });
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
   return {
@@ -66,8 +74,15 @@ export function createCarousel({ scene, world }) {
     icon: '🎠',
     gate,
     exit: { x: gate.x + 1.5, z: gate.z, yaw: Math.PI },
-    seconds: 32,
-    hint: 'Tap the wand when a star comes close!',
+    get seconds() {
+      return keeper.level().seconds;
+    },
+    levels: keeper.levels,
+    pick: keeper.pick,
+    reward: () => keeper.reward(caught, chances),
+    get hint() {
+      return keeper.level().rest ? 'Tap the wand just as a star comes close. Not too early!' : 'Tap the wand when a star comes close!';
+    },
     score: () => `⭐ ${caught}`,
     summary: () => (caught === 1 ? 'You caught 1 star!' : `You caught ${caught} stars!`),
 
@@ -76,13 +91,16 @@ export function createCarousel({ scene, world }) {
       marker.idle(time, riding);
     },
 
-    begin({ people }) {
+    begin({ people, night }) {
       people.forEach((person, i) => {
         person.sit(true);
         c.seats[HORSES[i % HORSES.length]].userData.pole.visible = false;
       });
-      c.setSpeed(1.0);
+      c.setSpeed(keeper.level().speed);
+      if (keeper.level().night && night) night(true);
       caught = 0;
+      chances = 0;
+      rest = 0;
       starGlow.setStrength(0.9);
       stars.forEach((star, i) => {
         star.back = 0;
@@ -108,13 +126,17 @@ export function createCarousel({ scene, world }) {
           return;
         }
         const gap = Math.abs(wrap(star.angle - hero));
-        const near = gap < REACH;
+        const near = gap < keeper.level().reach;
+        if (near && !star.wasNear) chances += 1;
+        star.wasNear = near;
         // A star in reach grows and spins faster: "now!"
         star.mesh.scale.setScalar(near ? 1.9 : 1.2);
         star.mesh.rotation.y += dt * (near ? 9 : 2);
         if (near && (!best || gap < best.gap)) best = { star, i, gap };
       });
-      if (tap && best) {
+      rest = Math.max(0, rest - dt);
+      if (tap && !best && rest <= 0) rest = keeper.level().rest || 0;
+      else if (tap && best && rest <= 0) {
         const { star, i } = best;
         star.mesh.visible = false;
         star.back = 2.4;
@@ -142,7 +164,8 @@ export function createCarousel({ scene, world }) {
       look.set(c.x + Math.cos(middle) * 2.6, 2.7, c.z - Math.sin(middle) * 2.6);
     },
 
-    end({ people }) {
+    end({ people, night }) {
+      if (keeper.level().night && night) night(false);
       people.forEach((person, i) => {
         person.sit(false);
         c.seats[HORSES[i % HORSES.length]].userData.pole.visible = true;

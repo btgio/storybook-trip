@@ -167,6 +167,17 @@ voices, trip photos and all progress to one file through the iPad's share sheet 
 download); "Restore from a file" puts it back. The story video is not included because
 of its size. The game itself still sends nothing anywhere.
 
+**D-034 Every ride has levels.** The carousel, the flying elephants and the teacups now
+share the coaster's scheme through one helper (rides/levels.js): three levels, a medal
+every time, any medal opens the next level, gold on all three pays a bonus. Medals are
+judged against what was actually there to catch, so they stay fair at any speed. On
+the carousel's harder levels a wave at nothing rests the wand, so timing matters.
+
+**D-035 The hotel is built from plain shapes.** The village houses read as an inn, so
+the hotel is now a long white three-storey building with red hipped roofs, a taller
+middle with a round tower, end pavilions and a veranda. It is this game's own design
+with the real name on a plain sign.
+
 ## Proposed
 
 (none)
