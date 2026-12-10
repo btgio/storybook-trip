@@ -175,6 +175,7 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
   const actions = { idle: null, walk: null, run: null, cheer: null, sit: null };
   const isModel = Boolean(gltf);
   const isKit = !gltf && Boolean(kit && look);
+  const facing = new THREE.Vector3();
   const outfit = { recolor: null, skirt: null };
   let clips = [];
   let animated = null;
@@ -395,6 +396,14 @@ export async function makePerson({ id, height, color, gltf = null, kit = null, l
       if (camera) {
         pivot.getWorldQuaternion(parentTurn).invert();
         kitHead.rig.quaternion.copy(parentTurn).multiply(camera.quaternion);
+        // Facing away from the camera, the head shows its back, not a face.
+        // (A little slack either side of sideways stops it flickering.)
+        root.getWorldDirection(facing);
+        const toward = facing.x * (camera.position.x - root.position.x) + facing.z * (camera.position.z - root.position.z);
+        const far = Math.hypot(camera.position.x - root.position.x, camera.position.z - root.position.z) || 1;
+        const turned = toward / far;
+        if (turned < -0.3) kitHead.card.userData.showBack(true);
+        else if (turned > -0.1) kitHead.card.userData.showBack(false);
       }
     }
   }

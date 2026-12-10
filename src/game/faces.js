@@ -549,7 +549,85 @@ export async function headTexture(saved) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
+
+  // The back of the same head, for when she is walking away from the camera:
+  // the same outline filled with the person's own hair colour, so a face is
+  // never seen on the back of a head.
+  try {
+    const back = document.createElement('canvas');
+    back.width = SIZE;
+    back.height = SIZE;
+    const b = back.getContext('2d');
+    for (let i = 0; i < 16; i += 1) {
+      const a = (i / 16) * Math.PI * 2;
+      b.drawImage(white, inset + Math.cos(a) * edge, inset + Math.sin(a) * edge, inner, inner);
+    }
+    const hair = hairColor(h);
+    const fill = document.createElement('canvas');
+    fill.width = SIZE;
+    fill.height = SIZE;
+    const f = fill.getContext('2d');
+    f.drawImage(head, 0, 0);
+    f.globalCompositeOperation = 'source-in';
+    f.fillStyle = `rgb(${hair[0]}, ${hair[1]}, ${hair[2]})`;
+    f.fillRect(0, 0, SIZE, SIZE);
+    // A soft shine up top, a shadow low down, and a few strands, so it reads as hair.
+    f.globalCompositeOperation = 'source-atop';
+    const shine = f.createRadialGradient(SIZE * 0.42, SIZE * 0.3, SIZE * 0.04, SIZE * 0.5, SIZE * 0.45, SIZE * 0.6);
+    shine.addColorStop(0, 'rgba(255, 255, 255, 0.2)');
+    shine.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
+    shine.addColorStop(1, 'rgba(0, 0, 0, 0.26)');
+    f.fillStyle = shine;
+    f.fillRect(0, 0, SIZE, SIZE);
+    f.strokeStyle = 'rgba(0, 0, 0, 0.13)';
+    f.lineWidth = SIZE * 0.012;
+    for (let i = -3; i <= 3; i += 1) {
+      f.beginPath();
+      f.moveTo(SIZE * (0.5 + i * 0.03), SIZE * 0.1);
+      f.quadraticCurveTo(SIZE * (0.5 + i * 0.1), SIZE * 0.45, SIZE * (0.5 + i * 0.085), SIZE * 0.95);
+      f.stroke();
+    }
+    b.drawImage(fill, inset, inset, inner, inner);
+    const backTexture = new THREE.CanvasTexture(back);
+    backTexture.colorSpace = THREE.SRGBColorSpace;
+    backTexture.anisotropy = 4;
+    texture.userData.back = backTexture;
+  } catch {
+    // without it the head simply always shows its face, as before
+  }
   return texture;
+}
+
+// The colour of a cut-out head's hair: the average of what is at the very top of it.
+function hairColor(context) {
+  const { data } = context.getImageData(0, 0, SIZE, SIZE);
+  let top = SIZE;
+  let bottom = 0;
+  for (let y = 0; y < SIZE; y += 4) {
+    for (let x = 0; x < SIZE; x += 4) {
+      if (data[(y * SIZE + x) * 4 + 3] > 128) {
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+      }
+    }
+  }
+  if (bottom <= top) return [70, 50, 40];
+  const until = top + (bottom - top) * 0.2;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let n = 0;
+  for (let y = top; y < until; y += 2) {
+    for (let x = 0; x < SIZE; x += 2) {
+      const i = (y * SIZE + x) * 4;
+      if (data[i + 3] < 200) continue;
+      r += data[i];
+      g += data[i + 1];
+      b += data[i + 2];
+      n += 1;
+    }
+  }
+  return n ? [Math.round((r / n) * 0.92), Math.round((g / n) * 0.92), Math.round((b / n) * 0.92)] : [70, 50, 40];
 }
 
 // A flat card that wears the cut-out head. `size` is its height in metres.
@@ -557,12 +635,27 @@ export function makeHeadCard(size) {
   const material = new THREE.MeshBasicMaterial({ transparent: false, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide });
   const card = new THREE.Mesh(new THREE.PlaneGeometry(size, size), material);
   card.visible = false;
+  let front = null;
+  let showingBack = false;
   card.userData.setTexture = (texture) => {
-    if (material.map) material.map.dispose();
+    if (front) {
+      if (front.userData.back) front.userData.back.dispose();
+      front.dispose();
+    }
+    front = texture;
+    showingBack = false;
     material.map = texture;
     material.needsUpdate = true;
     card.visible = Boolean(texture);
   };
+  // Shows the back of the head (when the person has turned away from the camera) or the face.
+  card.userData.showBack = (on) => {
+    if (!front || !front.userData.back || on === showingBack) return;
+    showingBack = on;
+    material.map = on ? front.userData.back : front;
+    material.needsUpdate = true;
+  };
+  card.userData.isBack = () => showingBack;
   return card;
 }
 

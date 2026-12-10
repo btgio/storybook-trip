@@ -181,3 +181,7 @@ with the real name on a plain sign.
 ## Proposed
 
 (none)
+
+## D-036 Photo heads show the back of the head from behind
+
+A photo head is a flat cut-out that always turns to the camera, so a person walking away still showed their face ("backwards heads"; the family's feedback was that this would upset her). Each head now has a second picture: the same outline filled with that person's own hair colour (sampled from the top fifth of the cut-out), with a little shine and a few strands. A person facing away from the camera shows that; facing or side-on shows the face. The switch has slack around sideways so it does not flicker. It is made on the iPad from the saved photo each time the game loads, so faces saved earlier get it with no re-picking.

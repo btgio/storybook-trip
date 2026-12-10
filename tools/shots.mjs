@@ -85,7 +85,7 @@ if (facePath) {
     await page.waitForFunction(() => !document.querySelector('.adjust'), null, { timeout: 20000 });
     await page.waitForTimeout(400);
   }
-  await page.click('.panel .close');
+  await page.locator('.panel:visible .close').first().click();
   await shot([2.6, 1.5, 39.2], [0, 0.95, 44.6]);
   await snap('family-photo');
   await shot(null, null);
@@ -94,6 +94,17 @@ if (facePath) {
   await snap('papa-close');
   await shot([-3.0, 1.75, 43.6], [-1.05, 1.55, 45]);
   await snap('papa-side');
+}
+if (want('heads')) {
+  // Photo heads: a face from the front, the back of the head from behind, never a face on a back.
+  await shot([2.6, 1.5, 39.2], [0, 0.95, 44.6]);
+  await snap('heads-front', 2500);
+  await shot([-2.6, 1.6, 50.4], [0, 0.95, 44.6]);
+  await snap('heads-behind', 2500);
+  await shot([6.5, 1.4, 45.2], [0, 0.95, 44.6]);
+  await snap('heads-side', 2500);
+  await shot(null);
+  await snap('heads-play', 2500);
 }
 if (want('castle')) {
   await shot([0, 7, -6], [0, 13, -52]);
