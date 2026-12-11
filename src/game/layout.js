@@ -235,3 +235,31 @@ export const MONORAIL = {
   };
 }
 export const ICE = EPCOT.ice;
+
+// Animal Kingdom: a third park, far to the south-west. As in the real one you
+// come in from the south, a great rock stands in the middle where the paths
+// meet, Africa and its safari lie to the north-west and the dinosaurs to the
+// south-east.
+export const ANIMAL = { x: -430, z: 130, ring: 17 };
+ANIMAL.box = { xMin: -522, xMax: -340, zMin: 44, zMax: 216 };
+ANIMAL.plaza = { x: ANIMAL.x, z: ANIMAL.z + 60, r: 11 };
+ANIMAL.lands = {
+  africa: { name: 'Africa', x: ANIMAL.x - 34, z: ANIMAL.z - 30, r: 10 },
+  dino: { name: 'DinoLand', x: ANIMAL.x + 46, z: ANIMAL.z + 28, r: 12 },
+  glow: { name: 'Glow-Wing Grove', x: ANIMAL.x - 46, z: ANIMAL.z + 30, r: 11 },
+};
+// The safari road: a loop through the savanna north-west of Africa. The points
+// are the middle of the road, in the order the truck drives them.
+{
+  const middle = { x: ANIMAL.x - 58, z: ANIMAL.z - 56 };
+  const reach = [19, 17, 20, 18, 16.5, 20, 19, 21, 17, 16.5, 19.5, 17];
+  ANIMAL.safari = {
+    x: middle.x,
+    z: middle.z,
+    half: 2.7,
+    from: { x: ANIMAL.lands.africa.x - 4, z: ANIMAL.lands.africa.z - 4 },
+    points: reach.map((r, i) => [middle.x + Math.cos((i * Math.PI) / 6) * r, middle.z + Math.sin((i * Math.PI) / 6) * r]),
+  };
+}
+export const SAFARI = ANIMAL.safari;
+MONORAIL.animal = { x: ANIMAL.x + 13, z: ANIMAL.z + 78, at: { x: ANIMAL.x + 13, z: ANIMAL.z + 75.1 }, arrive: { x: ANIMAL.x, z: ANIMAL.z + 71, yaw: Math.PI } };

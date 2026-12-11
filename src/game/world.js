@@ -14,6 +14,7 @@ import { createBatch, mergeInside } from './bake.js';
 import { fromHsl, toHsl } from './dress.js';
 import { glowUniforms, makeGlow } from './glow.js';
 import { dressLands } from './lands.js';
+import { buildAnimal } from './animal.js';
 import { buildEpcot } from './epcot.js';
 import { buildSets } from './sets.js';
 import { addGroundDetail } from './style.js';
@@ -942,6 +943,7 @@ export async function buildWorld(scene, loader, base = './models') {
   // ---- merge everything that never moves ----
   // The second park and the monorail stops (after the water, which it adds to).
   await buildEpcot({ scene, put, solid, random, lampSpots, batch, waters });
+  await buildAnimal({ scene, put, solid, random, lampSpots, batch, waters });
   const baked = batch.build(scene);
 
   // ---- the lights that come on at night ----

@@ -36,7 +36,7 @@ const page = await browser.newPage({ viewport: { width: 1194, height: 834 } });
 // Pictures are taken at full quality: this slow software renderer would otherwise trip the automatic lighter setting.
 await page.addInitScript(() => { if (!localStorage.getItem('omft.quality')) localStorage.setItem('omft.quality', 'full'); });
 // OPEN_ALL=1 starts with every level of the two newest rides open, to test one level alone (ONLY_LEVEL=3).
-if (process.env.OPEN_ALL) await page.addInitScript(() => { for (const key of ['omft.mine', 'omft.jungle', 'omft.glider', 'omft.ice']) if (!localStorage.getItem(key)) localStorage.setItem(key, '{"open":3,"best":[1,1,0],"bonus":false}'); });
+if (process.env.OPEN_ALL) await page.addInitScript(() => { for (const key of ['omft.mine', 'omft.jungle', 'omft.glider', 'omft.ice', 'omft.safari', 'omft.glowwing']) if (!localStorage.getItem(key)) localStorage.setItem(key, '{"open":3,"best":[1,1,0],"bonus":false}'); });
 const problems = [];
 page.on('console', (m) => { if (m.type() === 'error' && !/404|MIME/.test(m.text())) problems.push(m.text()); });
 page.on('response', (r) => { if (r.status() === 404 && /vendor/.test(r.url())) console.log('vendor 404:', r.url()); });
@@ -689,12 +689,13 @@ for (const [index, name, key, views] of [
   [6, 'jungle', 'omft.jungle', [[[-52, 12, -2], [-76, 0, 24]], [[-60, 3.2, 6], [-70, 1, 16]]]],
   [7, 'glider', 'omft.glider', [[[-2, 5, 412], [-14, 3, 401]]]],
   [8, 'ice', 'omft.ice', [[[52, 16, 440], [79, 2, 419]], [[60, 3.4, 428], [74, 2, 419]]]],
+  [9, 'safari', 'omft.safari', [[[-452, 16, 108], [-488, 0, 74]], [[-466, 3.4, 98], [-478, 1.2, 86]]]],
 ]) {
   if (!want(name)) continue;
   const g = (fn, arg) => page.evaluate(fn, arg);
   if (index >= 7) {
     // These two are in Epcot: take the monorail first.
-    await g(() => window.__game.debug.travel('epcot'));
+    await g((to) => window.__game.debug.travel(to), index >= 9 ? 'animal' : 'epcot');
     await page.waitForTimeout(4000);
   }
   for (const [i, [from, to]] of views.entries()) {
@@ -770,6 +771,41 @@ if (want('epcot')) {
     await page.click('.board', { force: true });
     await page.waitForTimeout(4500);
     console.log('back again:', await where(), '| toast:', await g(() => document.querySelector('.toast').textContent));
+  }
+}
+if (want('animal')) {
+  // Animal Kingdom: an overview, the way in, the rock, Africa; then the stop's two buttons.
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  for (const [name, from, to] of [
+    ['above', [-430, 170, 250], [-430, 0, 130]],
+    ['arrive', [-430, 6, 208], [-430, 4, 150]],
+    ['africa', [-450, 9, 116], [-476, 2, 92]],
+    ['station', [-432, 4, 198], [-417, 1.5, 208]],
+  ]) {
+    await shot(from, to);
+    await snap(`animal-${name}`, 2500);
+  }
+  if (!process.env.LOOK_ONLY) {
+    await shot(null, null);
+    const where = () => g(() => { const p = window.__game.debug.hero.root.position; return `${p.x.toFixed(1)}, ${p.z.toFixed(1)}`; });
+    const button = () => g(() => { const b = document.querySelector('.board'); return b && b.offsetParent ? b.textContent.trim() : 'none'; });
+    for (const [x, z, note] of [[10.6, 52.6, 'park stop, left end'], [17.4, 52.6, 'park stop, right end']]) {
+      await g(([px, pz]) => { const d = window.__game.debug; d.hero.root.position.set(px, 0, pz); Object.assign(d.air, { y: 0, vy: 0, grounded: true }); }, [x, z]);
+      await page.waitForTimeout(2500);
+      console.log(`${note}:`, await button());
+    }
+    await page.click('.board', { force: true });
+    await page.waitForTimeout(4500);
+    console.log('after the ride:', await where(), '| toast:', await g(() => document.querySelector('.toast').textContent));
+    await snap('animal-walk', 2500);
+    for (const dx of [-3.4, 3.4]) {
+      await g((d0) => { const d = window.__game.debug; d.hero.root.position.set(-417 + d0, 0, 205.1); }, dx);
+      await page.waitForTimeout(2500);
+      console.log('Animal Kingdom stop:', await where(), '|', await button());
+    }
+    await page.click('.board', { force: true });
+    await page.waitForTimeout(4500);
+    console.log('then:', await where(), '| toast:', await g(() => document.querySelector('.toast').textContent));
   }
 }
 if (want('volume')) {

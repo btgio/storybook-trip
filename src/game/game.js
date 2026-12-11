@@ -30,13 +30,14 @@ import { createIce } from './rides/ice.js';
 import { createJungle } from './rides/jungle.js';
 import { createLagoon } from './rides/lagoon.js';
 import { createMine } from './rides/mine.js';
+import { createSafari } from './rides/safari.js';
 import { createTeacups } from './rides/teacups.js';
 import { starGeometry } from './shapes.js';
 import { createShop } from './shop.js';
 import { styleScene, styleUniforms } from './style.js';
 import { createVoices } from './voices.js';
 import { loadSlot } from './slots.js';
-import { EPCOT, HOME, MONORAIL, SHIP, onShip } from './layout.js';
+import { ANIMAL, EPCOT, HOME, MONORAIL, SHIP, onShip } from './layout.js';
 import { clamp, lerp, smooth, turnToward } from './util.js';
 import { BOUNDS, CASTLE, PLAZA, buildWorld } from './world.js';
 
@@ -369,7 +370,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     muteEl.textContent = audio.isMuted() ? '\u{1F507}' : '\u{1F50A}';
   };
   // ---- rides ----
-  const rides = [createCarousel({ scene, world }), createFlyers({ scene, world }), createTeacups({ scene, world }), createKiddie({ scene, world }), createLagoon({ scene, world }), createMine({ scene, world }), createJungle({ scene, world, loader, models: MODELS }), createGlider({ scene }), createIce({ scene, world })];
+  const rides = [createCarousel({ scene, world }), createFlyers({ scene, world }), createTeacups({ scene, world }), createKiddie({ scene, world }), createLagoon({ scene, world }), createMine({ scene, world }), createJungle({ scene, world, loader, models: MODELS }), createGlider({ scene }), createIce({ scene, world }), createSafari({ scene, world, say: (words, seconds) => toast(words, seconds) })];
   const stamps = JSON.parse(localStorage.getItem('omft.rides') || '{}');
   const ridesEl = hud.querySelector('.rides');
   const boardEl = hud.querySelector('.board');
@@ -1205,6 +1206,11 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   const travelFade = document.createElement('div');
   travelFade.className = 'story-fade';
   ui.appendChild(travelFade);
+  const PARKS = {
+    park: { box: BOUNDS, label: '🚝 To the Magic Kingdom', hello: '🚝 Welcome back to the Magic Kingdom!' },
+    epcot: { box: EPCOT.box, label: '🚝 To Epcot', hello: '🚝 Welcome to Epcot! The countries of the world are all round the lagoon.' },
+    animal: { box: ANIMAL.box, label: '🚝 To Animal Kingdom', hello: '🚝 Welcome to Animal Kingdom! The safari is up the path to the left.' },
+  };
   let travelling = false;
   function travel(to) {
     if (travelling || !MONORAIL[to]) return;
@@ -1214,9 +1220,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     travelFade.classList.add('on');
     setTimeout(() => {
       const { arrive } = MONORAIL[to];
-      activeBounds = to === 'epcot' ? EPCOT.box : BOUNDS;
+      activeBounds = PARKS[to].box;
       teleport(arrive.x, arrive.z, arrive.yaw);
-      toast(to === 'epcot' ? '🚝 Welcome to Epcot! The countries of the world are all round the lagoon.' : '🚝 Welcome back to the Magic Kingdom!', 5);
+      toast(PARKS[to].hello, 5);
       setTimeout(() => {
         travelFade.classList.remove('on');
         travelling = false;
@@ -1225,8 +1231,12 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   }
   // Places where a big button appears: each ride's gate, the cart, each friend, the photos, the monorail and the story's two.
   const stops = [
-    { x: MONORAIL.park.at.x, z: MONORAIL.park.at.z, reach: 3.2, label: '🚝 Monorail to Epcot', go: () => travel('epcot') },
-    { x: MONORAIL.epcot.at.x, z: MONORAIL.epcot.at.z, reach: 3.2, label: '🚝 Monorail to the Magic Kingdom', go: () => travel('park') },
+    // Each monorail stop has two buttons, one toward each end of its platform: one for each of the other parks.
+    ...Object.keys(MONORAIL).flatMap((from) =>
+      Object.keys(MONORAIL)
+        .filter((to) => to !== from)
+        .map((to, i) => ({ x: MONORAIL[from].at.x + (i ? 3.4 : -3.4), z: MONORAIL[from].at.z, reach: 3, label: PARKS[to].label, go: () => travel(to) })),
+    ),
     ...memories.stops(),
     ...story.stops(),
     ...friends.list.map((friend) => ({ x: friend.x, z: friend.z, y: friend.y, reach: 3, label: () => friendLabel(friend), go: () => meetFriend(friend), ready: () => time >= (friend.rest || 0) })),

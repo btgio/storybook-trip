@@ -218,3 +218,12 @@ The grown-ups' panel has Quiet / Medium / Loud (saved as `omft.volume`, included
 - **Nordic Ice Palace Boat Ride** (`rides/ice.js`): a longboat on a loop of icy canal beyond Norway, round a palace of plain ice crystals. Steer over snowflakes; wave the wand at six plain snowmen to say hello. Level 3 sails under northern lights. The file began as a copy of the Jungle River and keeps its shape; if a third boat ride is ever wanted, the shared part should be pulled out first.
 - The brief's third Epcot ride (Little Chef Kitchen Adventure) is not built.
 - Coins: a trail round the promenade, up to each country's door, down the way in, in the lagoon's shallows and out to the ice boats.
+
+## D-042 Animal Kingdom, first version, and the Savanna Safari Truck
+
+- **Where**: a third walkable area far to the south-west (`ANIMAL` in `layout.js`). You come in from the south; paths meet at a ring round the middle; Africa is to the north-west, DinoLand to the south-east, and an invented "Glow-Wing Grove" to the south-west (the real land there is named after a film, so its name is not used).
+- **Centrepiece**: Lookout Rock, a heap of warm rock with a waterfall and a pool. The real park's great carved tree is its signature and is deliberately not here, for the same reason Epcot has no sphere.
+- **Savanna Safari Truck** (`rides/safari.js`): a spotted open truck on a loop of dirt road. Steer over gold stars; tap the wand near an animal to photograph it (a flash, a hop, and one true fact on screen). Giraffes, a zebra, an elephant, a lion and a hippo are built from plain shapes. Three levels with medals.
+- **Shared shape**: `jungle.js`, `ice.js` and `safari.js` are three copies of one ride shape (steer over things on a loop, wand at things beside it). That was the fastest way to three rides before Christmas; D-041's "pull the shared part out first" was not done. A fix in one must be checked in the other two. Pull the shared part out after the gift is delivered.
+- **Monorail**: three stops now. Each platform has two buttons, one toward each end, one for each of the other parks.
+- **T-Rex**: stays in the Magic Kingdom's Frontierland for now, near where the game starts, rather than moving to DinoLand as first planned.
