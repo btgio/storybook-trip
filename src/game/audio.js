@@ -37,6 +37,9 @@ export function createAudio() {
   let musicGain = null;
   let noise = null;
   let muted = localStorage.getItem('omft.mute') === '1';
+  // How loud everything is: a grown-up picks quiet, medium or loud in the gear panel.
+  const LOUDNESS = { quiet: 0.16, medium: 0.3, loud: 0.5 };
+  let volume = LOUDNESS[localStorage.getItem('omft.volume')] ? localStorage.getItem('omft.volume') : 'loud';
   const music = { on: false, timer: 0, nextTime: 0, step: 0, tempo: 1 };
 
   function unlock() {
@@ -46,7 +49,7 @@ export function createAudio() {
       context = new Ctor();
       const limiter = context.createDynamicsCompressor();
       master = context.createGain();
-      master.gain.value = muted ? 0 : 0.5;
+      master.gain.value = muted ? 0 : LOUDNESS[volume];
       master.connect(limiter);
       limiter.connect(context.destination);
       musicGain = context.createGain();
@@ -308,8 +311,15 @@ export function createAudio() {
   function setMuted(value) {
     muted = value;
     localStorage.setItem('omft.mute', value ? '1' : '0');
-    if (master) master.gain.value = muted ? 0 : 0.5;
+    if (master) master.gain.value = muted ? 0 : LOUDNESS[volume];
   }
 
-  return { unlock, startMusic, resume, pause, setTempo, setParade, bell: rideBell, toot, clack, jump, land, boing, coin, smash, splash, treasure, roar, stomp, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
+  function setVolume(value) {
+    if (!LOUDNESS[value]) return;
+    volume = value;
+    localStorage.setItem('omft.volume', value);
+    if (master) master.gain.value = muted ? 0 : LOUDNESS[volume];
+  }
+
+  return { setVolume, volume: () => volume, unlock, startMusic, resume, pause, setTempo, setParade, bell: rideBell, toot, clack, jump, land, boing, coin, smash, splash, treasure, roar, stomp, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
 }

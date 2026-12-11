@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { mergeInside } from './bake.js';
-import { CHESTS, LAKE, LANDS, PIER, SHIP, onShip } from './layout.js';
+import { CHESTS, LAKE, LANDS, PIER, RIVER, SHIP, onShip } from './layout.js';
 
 // tools = { scene, put, solid, random, gold, shared, bulbs, bulbTones,
 //           lampSpots, animated, lightString, balloonBunch, chests }
@@ -72,6 +72,29 @@ export async function dressLands(tools) {
       const z = land.z + Math.sin(a) * d;
       if (tools.onWalkway(x, z, 3) || tools.blocked(x, z, 0.8)) continue;
       await palm(x, z, random.range(6, 9));
+    }
+
+    // The Jungle River (rides/jungle.js builds the water, the boat and the dinosaurs):
+    // palms round the outside of the loop, and an explorers' camp on the island.
+    const reach = RIVER.points.map(([x, z]) => Math.hypot(x - RIVER.x, z - RIVER.z));
+    for (let i = 0; i < 20; i += 1) {
+      const a = (i / 20) * Math.PI * 2 + random.range(-0.1, 0.1);
+      const turn = (((a / (Math.PI * 2)) % 1) + 1) % 1; // 0 to 1 round the loop
+      if (turn > 0.8 && turn < 0.94) continue; // the dock and the way in from Adventureland
+      const at = turn * reach.length;
+      const from = Math.floor(at) % reach.length;
+      const radius = reach[from] + (reach[(from + 1) % reach.length] - reach[from]) * (at - Math.floor(at));
+      const d = radius + RIVER.half + random.range(4.4, 7.5);
+      await palm(RIVER.x + Math.cos(a) * d, RIVER.z + Math.sin(a) * d, random.range(6.5, 9.5));
+    }
+    for (const [dx, dz, h] of [[-3.2, -1.5, 8.5], [2.6, -3, 7], [3.4, 2.4, 9], [-1.6, 3.6, 7.5], [-4.6, 2.2, 6.5]]) await palm(RIVER.x + dx, RIVER.z + dz, h);
+    await put('hex', 'tent', RIVER.x + 0.2, RIVER.z + 0.2, 4.2, 0.9);
+    solid(RIVER.x + 0.2, RIVER.z + 0.2, 1.8);
+    await pile(RIVER.x - 2.2, RIVER.z - 4.6);
+    lantern(RIVER.x + 2.6, RIVER.z + 0.2, '#ffb45a');
+    for (const [dx, dz, size] of [[5.6, -0.6, 3.4], [-5.8, -2.6, 2.8], [0.6, 5.8, 3]]) {
+      await put('hex', random.pick(['rock_single_A', 'rock_single_C', 'rock_single_D']), RIVER.x + dx, RIVER.z + dz, size, random() * 6.28);
+      solid(RIVER.x + dx, RIVER.z + dz, 0.8);
     }
   }
 

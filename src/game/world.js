@@ -804,9 +804,13 @@ export async function buildWorld(scene, loader, base = './models') {
   water.receiveShadow = true;
   scene.add(water);
   // The lake is shallow enough to wade in: this is how deep it is at a point.
+  // Other water (the Jungle River) adds its own depth to `pools`.
+  const waters = [];
   const depthAt = (x, z) => {
     const inside = LAKE.r - 0.6 - Math.hypot(x - LAKE.x, z - LAKE.z);
-    return inside <= 0 ? 0 : Math.min(1, inside / 2.4) * 0.5;
+    let depth = inside <= 0 ? 0 : Math.min(1, inside / 2.4) * 0.5;
+    for (const pool of waters) depth = Math.max(depth, pool(x, z));
+    return depth;
   };
   const glints = makeGlow(46, { twinkle: 1, speed: 3.2, star: 1, strength: 0.9 });
   for (let i = 0; i < 46; i += 1) {
@@ -1097,6 +1101,7 @@ export async function buildWorld(scene, loader, base = './models') {
     setNight,
     blocked,
     depthAt,
+    waters,
     chests,
     sets,
     usesRealCastle: Boolean(castleFile),

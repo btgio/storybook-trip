@@ -185,3 +185,16 @@ with the real name on a plain sign.
 ## D-036 Photo heads show the back of the head from behind
 
 A photo head is a flat cut-out that always turns to the camera, so a person walking away still showed their face ("backwards heads"; the family's feedback was that this would upset her). Each head now has a second picture: the same outline filled with that person's own hair colour (sampled from the top fifth of the cut-out), with a little shine and a few strands. A person facing away from the camera shows that; facing or side-on shows the face. The switch has slack around sideways so it does not flicker. It is made on the iPad from the saved photo each time the game loads, so faces saved earlier get it with no re-picking.
+
+## D-037 Sparkle Mine Train and Jungle River
+
+Two more Magic Kingdom rides from the brief, both with three levels and medals like the other five.
+
+- **Sparkle Mine Train** (north-west of Fantasyland, `rides/mine.js`): mine carts on the shared track builder, round a rocky hill and through a canyon of glowing gems. Lean to scoop gems; from level 2, light lanterns with the wand (they stay lit). The hill is built from plain flat-shaded rocks placed by a fixed-seed scatter that keeps clear of the rails and of the camera's line behind the train. No roofed tunnel: the camera rides behind and above, and a roof would hide the carts. Never dark: level 3 is a night ride lit by the gems and lanterns.
+- **Jungle River** (south-west of Adventureland, `rides/jungle.js`): a launch on a loop of river. Steer over water lilies; wave the wand at six baby dinosaurs on the banks to say hello (they hop and twirl). The dinosaurs are the same public-domain pack as the T-Rex, repainted in friendly colours; they are only drawn when she is within 75 m. The river is shallow enough to wade in (`world.waters`), like the lake. Palms and an explorers' camp around it are placed in `lands.js`.
+
+Both are original designs and names; nothing is taken from the real attractions beyond the plain idea of a mine train and a river boat.
+
+## D-038 Volume setting
+
+The grown-ups' panel has Quiet / Medium / Loud (saved as `omft.volume`, included in backups). The park's speaker button still turns everything off and on. Recorded family voices play through the iPad's own media volume and are not scaled by this setting (iPadOS does not let a page change an audio clip's volume).

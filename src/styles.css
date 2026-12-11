@@ -732,12 +732,14 @@ body {
   font-weight: 700;
   margin-right: 4px;
 }
-.drawing .pick {
+.drawing .pick,
+.drawing .vol {
   min-width: 0;
   padding: 10px 20px;
   font-size: 18px;
 }
-.drawing .pick.on {
+.drawing .pick.on,
+.drawing .vol.on {
   background: #58c98a;
   color: #ffffff;
   box-shadow: 0 4px 0 #3c9c68;

@@ -35,6 +35,8 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 const page = await browser.newPage({ viewport: { width: 1194, height: 834 } });
 // Pictures are taken at full quality: this slow software renderer would otherwise trip the automatic lighter setting.
 await page.addInitScript(() => { if (!localStorage.getItem('omft.quality')) localStorage.setItem('omft.quality', 'full'); });
+// OPEN_ALL=1 starts with every level of the two newest rides open, to test one level alone (ONLY_LEVEL=3).
+if (process.env.OPEN_ALL) await page.addInitScript(() => { for (const key of ['omft.mine', 'omft.jungle']) if (!localStorage.getItem(key)) localStorage.setItem(key, '{"open":3,"best":[1,1,0],"bonus":false}'); });
 const problems = [];
 page.on('console', (m) => { if (m.type() === 'error' && !/404|MIME/.test(m.text())) problems.push(m.text()); });
 page.on('response', (r) => { if (r.status() === 404 && /vendor/.test(r.url())) console.log('vendor 404:', r.url()); });
@@ -678,6 +680,54 @@ if (want('backupvoice')) {
   await page.waitForFunction(() => window.__game, null, { timeout: 180000 });
   console.log('voice back after restore:', await g(() => window.__game.debug.voices.has('anya')), '| plays:', await g(() => window.__game.debug.voices.play('anya')));
   await g(() => { window.__game.debug.voices.remove('anya'); window.__game.debug.skipIntro(); });
+}
+// The Mine Train and the Jungle River: how they look, then every level ridden
+// (level 1 with no input, levels 2 and 3 with perfect play).
+for (const [index, name, key, views] of [
+  [5, 'mine', 'omft.mine', [[[-39, 34, -94], [-39, 0, -120]], [[-40, 5, -103], [-40, 1.5, -114]]]],
+  [6, 'jungle', 'omft.jungle', [[[-52, 12, -2], [-76, 0, 24]], [[-60, 3.2, 6], [-70, 1, 16]]]],
+]) {
+  if (!want(name)) continue;
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  for (const [i, [from, to]] of views.entries()) {
+    await shot(from, to);
+    await snap(`${name}-look${i + 1}`, 2500);
+  }
+  if (process.env.LOOK_ONLY) continue;
+  for (const [level, auto] of [[1, false], [2, true], [3, true]].filter(([n]) => !process.env.ONLY_LEVEL || Number(process.env.ONLY_LEVEL) === n)) {
+    await shot(null, null);
+    await g((i) => { const d = window.__game.debug; const ride = d.rides[i]; d.hero.root.position.set(ride.gate.x, 0, ride.gate.z + 0.4); Object.assign(d.air, { y: 0, vy: 0, grounded: true }); }, index);
+    await page.waitForTimeout(2500);
+    await page.click('.board', { force: true });
+    await page.waitForTimeout(700);
+    if (level === 1) await page.screenshot({ path: `clips/shot-${name}-pick.jpg`, type: 'jpeg', quality: 88 });
+    await page.click(`.levels .tile:nth-child(${level})`, { force: true });
+    await g(([i, a]) => { const d = window.__game.debug; d.rides[i].auto(a); d.speed = 2; }, [index, auto]);
+    await snap(`${name}-ride${level}`, 16000);
+    if (level === 2) await snap(`${name}-ride2b`, 9000);
+    await g(() => { window.__game.debug.speed = 5; });
+    await page.waitForFunction(() => !window.__game.debug.riding.ride, null, { timeout: 500000 });
+    await g(() => { window.__game.debug.speed = 1; });
+    await page.waitForTimeout(900);
+    if (level === 2) await page.screenshot({ path: `clips/shot-${name}-medal.jpg`, type: 'jpeg', quality: 88 });
+    console.log(`${name} level ${level}${auto ? ' (perfect play)' : ' (no input)'}:`, await g(() => [document.querySelector('.medal h2').textContent, document.querySelector('.medal .line').textContent, document.querySelector('.medal .extra').textContent].join(' | ')), '| saved', await g((k) => localStorage.getItem(k), key));
+    await page.click('.medal .close', { force: true });
+  }
+  console.log(`${name}: sky target after the night level (0 is day):`, await g(() => window.__game.debug.sky.target));
+}
+if (want('volume')) {
+  // The volume setting in the grown-ups' panel: picks, saves, and survives a reload.
+  await page.click('.gear');
+  await page.evaluate(() => { const sheet = document.querySelector('.panel:not([hidden]) .sheet') || document.querySelector('.panel .sheet'); sheet.scrollTop = sheet.scrollHeight; });
+  console.log('volume at first:', await page.evaluate(() => [window.__game.debug.audio.volume(), document.querySelector('.volume .vol.on').textContent].join(' / ')));
+  await page.click('.volume .vol[data-v="quiet"]', { force: true });
+  await snap('volume', 600);
+  console.log('after Quiet:', await page.evaluate(() => [window.__game.debug.audio.volume(), document.querySelector('.volume .vol.on').textContent, localStorage.getItem('omft.volume')].join(' / ')));
+  await page.locator('.panel:visible .close').first().click();
+  await page.reload();
+  await page.waitForFunction(() => window.__game, null, { timeout: 180000 });
+  console.log('after a reload:', await page.evaluate(() => window.__game.debug.audio.volume()));
+  await page.evaluate(() => window.__game.debug.skipIntro());
 }
 if (want('ridelevels')) {
   const g = (fn, arg) => page.evaluate(fn, arg);

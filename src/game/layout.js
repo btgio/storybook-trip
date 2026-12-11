@@ -135,7 +135,21 @@ export const CHESTS = [
 export const RIDE_PADS = [
   [50.5, -80, 10.5], // Spinning Teacups
   [69, -113, 19], // Storybook Kiddie Coaster
+  [-41, -120, 20], // Sparkle Mine Train
+  [-76, 24, 20], // Jungle River
 ];
+
+// The Jungle River: a loop of water south-west of Adventureland. The points
+// are the middle of the stream, in the order the boat sails them.
+export const RIVER = {
+  x: -76,
+  z: 24,
+  half: 2.7, // half the width of the water
+  points: [
+    [-62, 24], [-64.7, 30.5], [-68.5, 37], [-76, 38], [-82.3, 34.8], [-89, 31.5],
+    [-90, 24], [-89.4, 16.3], [-82.5, 12.7], [-76, 12], [-68.8, 11.4], [-64.7, 17.5],
+  ],
+};
 
 // Is this point on a path, the hub or a land's clearing? Used to keep trees,
 // rocks and poles off the walkways.
@@ -182,8 +196,6 @@ export const ARCHES = [
 // when it opens.
 export const COMING_SOON = [
   ['Honey Pot Ride', -14, -111],
-  ['Mine Train', 9, -114],
-  ['Jungle River', -53, 4],
   ['Friendly Ghost Manor', -49, -60],
   ['Galaxy Coaster', 63, -29],
 ];

@@ -25,7 +25,9 @@ import { buildPlayground } from './playground.js';
 import { createCarousel } from './rides/carousel.js';
 import { createFlyers } from './rides/flyers.js';
 import { createKiddie } from './rides/kiddie.js';
+import { createJungle } from './rides/jungle.js';
 import { createLagoon } from './rides/lagoon.js';
+import { createMine } from './rides/mine.js';
 import { createTeacups } from './rides/teacups.js';
 import { starGeometry } from './shapes.js';
 import { createShop } from './shop.js';
@@ -364,7 +366,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     muteEl.textContent = audio.isMuted() ? '\u{1F507}' : '\u{1F50A}';
   };
   // ---- rides ----
-  const rides = [createCarousel({ scene, world }), createFlyers({ scene, world }), createTeacups({ scene, world }), createKiddie({ scene, world }), createLagoon({ scene, world })];
+  const rides = [createCarousel({ scene, world }), createFlyers({ scene, world }), createTeacups({ scene, world }), createKiddie({ scene, world }), createLagoon({ scene, world }), createMine({ scene, world }), createJungle({ scene, world, loader, models: MODELS })];
   const stamps = JSON.parse(localStorage.getItem('omft.rides') || '{}');
   const ridesEl = hud.querySelector('.rides');
   const boardEl = hud.querySelector('.board');
@@ -582,6 +584,13 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         <button class="wide remove-video">No video</button>
         <span class="now video-now"></span>
       </div>
+      <div class="drawing volume">
+        <span class="label">Volume</span>
+        <button class="wide vol" data-v="quiet">Quiet</button>
+        <button class="wide vol" data-v="medium">Medium</button>
+        <button class="wide vol" data-v="loud">Loud</button>
+        <span class="now">Music and sounds. The 🔊 button in the park turns everything off and on.</span>
+      </div>
       <div class="drawing">
         <span class="label">Drawing</span>
         <button class="wide pick" data-q="auto">Auto</button>
@@ -763,6 +772,16 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     panel.querySelectorAll('.drawing .pick').forEach((button) => button.classList.toggle('on', button.dataset.q === quality.choice));
     panel.querySelector('.quality-now').textContent = quality.choice === 'auto' ? (quality.light ? 'Auto chose Light: this iPad runs smoother without the glow.' : 'Auto is using Full.') : quality.choice === 'light' ? 'Lighter drawing: no glow, softer shadows, smoother on older iPads.' : 'Full drawing with glow.';
   };
+  const showVolume = () => panel.querySelectorAll('.volume .vol').forEach((button) => button.classList.toggle('on', button.dataset.v === audio.volume()));
+  showVolume();
+  panel.querySelectorAll('.volume .vol').forEach((button) => {
+    button.addEventListener('click', () => {
+      audio.unlock();
+      audio.setVolume(button.dataset.v);
+      showVolume();
+      audio.chime(2); // so the grown-up hears how loud that is
+    });
+  });
   panel.querySelectorAll('.drawing .pick').forEach((button) => {
     button.addEventListener('click', () => {
       quality.choice = button.dataset.q;
@@ -1578,7 +1597,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     }
 
     // Rides: a board button near a gate, and the ride itself.
-    for (const ride of rides) ride.idle(time, riding.ride === ride, dt);
+    for (const ride of rides) ride.idle(time, riding.ride === ride, dt, rideContext);
     if (riding.ride) {
       const ride = riding.ride;
       const t = time - riding.since;
@@ -1857,6 +1876,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       quests,
       questAdd,
       voices,
+      audio,
       story,
       teleport,
       raptors,
