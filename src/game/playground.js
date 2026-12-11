@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { mergeInside } from './bake.js';
-import { CRATES, DECKS, DRUMS, LAKE, LANDS, MUSHROOMS, PATHS, PIER, PLAZA, SHIP, alongPath, onShip } from './layout.js';
+import { CRATES, DECKS, DRUMS, EPCOT, LAKE, LANDS, MUSHROOMS, PATHS, PIER, PLAZA, SHIP, alongPath, onShip, roundLagoon } from './layout.js';
 
 const PASTELS = ['#f7b7d2', '#a9dcf5', '#ffe08a', '#b9e6c9', '#c9b8f2', '#ffc4a3'];
 
@@ -152,6 +152,35 @@ export function buildPlayground(scene, world) {
       const a = (i / 10) * Math.PI * 2;
       coinSpots.push([land.x + Math.cos(a) * (land.r * 0.55), 0.9, land.z + Math.sin(a) * (land.r * 0.55)]);
     }
+  }
+
+  // ---- Epcot ----
+  // A weaving trail all the way round the promenade, three coins up to each country's door,
+  // a line down the way in, a ring in the shallows and a trail out to the ice boats.
+  for (let turn = 6; turn < 360; turn += 5) {
+    if (turn % 30 === 0) continue; // leave each country's sign clear
+    const spot = roundLagoon(turn, EPCOT.ring + Math.sin(turn * 0.21) * 1.6);
+    coinSpots.push([spot.x, 0.9, spot.z]);
+  }
+  for (const country of EPCOT.countries) {
+    for (const d of [39.5, 37.5]) {
+      const spot = roundLagoon(country.turn, d);
+      coinSpots.push([spot.x, 0.9, spot.z]);
+    }
+  }
+  for (let z = EPCOT.plaza.z + EPCOT.plaza.r + 6; z < EPCOT.z - EPCOT.ring - 6; z += 3) coinSpots.push([EPCOT.x + Math.sin(z * 0.5) * 1.2, 0.9, z]);
+  for (let i = 0; i < 12; i += 1) {
+    const spot = roundLagoon(i * 30 + 15, EPCOT.lagoon - 2.6);
+    coinSpots.push([spot.x, 0.75, spot.z]);
+  }
+  for (let d = 38; d < 60; d += 3.2) {
+    const spot = roundLagoon(75, d);
+    coinSpots.push([spot.x, 0.9, spot.z]);
+  }
+  // A ring high over the plaza fountain's rim, for a jump from its edge.
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2;
+    coinSpots.push([EPCOT.plaza.x + Math.cos(a) * 6.6, 1.6, EPCOT.plaza.z + Math.sin(a) * 6.6]);
   }
 
   return {

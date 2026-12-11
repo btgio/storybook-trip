@@ -36,7 +36,7 @@ const page = await browser.newPage({ viewport: { width: 1194, height: 834 } });
 // Pictures are taken at full quality: this slow software renderer would otherwise trip the automatic lighter setting.
 await page.addInitScript(() => { if (!localStorage.getItem('omft.quality')) localStorage.setItem('omft.quality', 'full'); });
 // OPEN_ALL=1 starts with every level of the two newest rides open, to test one level alone (ONLY_LEVEL=3).
-if (process.env.OPEN_ALL) await page.addInitScript(() => { for (const key of ['omft.mine', 'omft.jungle']) if (!localStorage.getItem(key)) localStorage.setItem(key, '{"open":3,"best":[1,1,0],"bonus":false}'); });
+if (process.env.OPEN_ALL) await page.addInitScript(() => { for (const key of ['omft.mine', 'omft.jungle', 'omft.glider', 'omft.ice']) if (!localStorage.getItem(key)) localStorage.setItem(key, '{"open":3,"best":[1,1,0],"bonus":false}'); });
 const problems = [];
 page.on('console', (m) => { if (m.type() === 'error' && !/404|MIME/.test(m.text())) problems.push(m.text()); });
 page.on('response', (r) => { if (r.status() === 404 && /vendor/.test(r.url())) console.log('vendor 404:', r.url()); });
@@ -687,9 +687,16 @@ if (want('backupvoice')) {
 for (const [index, name, key, views] of [
   [5, 'mine', 'omft.mine', [[[-39, 34, -94], [-39, 0, -120]], [[-40, 5, -103], [-40, 1.5, -114]]]],
   [6, 'jungle', 'omft.jungle', [[[-52, 12, -2], [-76, 0, 24]], [[-60, 3.2, 6], [-70, 1, 16]]]],
+  [7, 'glider', 'omft.glider', [[[-2, 5, 412], [-14, 3, 401]]]],
+  [8, 'ice', 'omft.ice', [[[52, 16, 440], [79, 2, 419]], [[60, 3.4, 428], [74, 2, 419]]]],
 ]) {
   if (!want(name)) continue;
   const g = (fn, arg) => page.evaluate(fn, arg);
+  if (index >= 7) {
+    // These two are in Epcot: take the monorail first.
+    await g(() => window.__game.debug.travel('epcot'));
+    await page.waitForTimeout(4000);
+  }
   for (const [i, [from, to]] of views.entries()) {
     await shot(from, to);
     await snap(`${name}-look${i + 1}`, 2500);

@@ -207,7 +207,7 @@ export const COMING_SOON = [
 // to Canada on your right. `turn` is degrees round the lagoon from the way in.
 export const EPCOT = { x: 0, z: 440, lagoon: 24, ring: 31, ringWidth: 7, far: 45 };
 EPCOT.plaza = { x: 0, z: 376, r: 13 };
-EPCOT.box = { xMin: -66, xMax: 66, zMin: 351, zMax: 506 };
+EPCOT.box = { xMin: -66, xMax: 100, zMin: 351, zMax: 506 };
 EPCOT.countries = ['Mexico', 'Norway', 'China', 'Germany', 'Italy', 'The American Adventure', 'Japan', 'Morocco', 'France', 'United Kingdom', 'Canada'].map((name, i) => ({ name, turn: 30 * (i + 1) }));
 // A spot `distance` metres from the middle of the lagoon, `turn` degrees round from the way in (clockwise seen walking in).
 export const roundLagoon = (turn, distance) => {
@@ -220,3 +220,18 @@ export const MONORAIL = {
   park: { x: 14, z: 55.5, at: { x: 14, z: 52.6 }, arrive: { x: 9, z: 50, yaw: Math.PI } },
   epcot: { x: 12, z: 356.5, at: { x: 12, z: 359.4 }, arrive: { x: 0, z: 363, yaw: 0 } },
 };
+
+// The Nordic Ice Palace Boat Ride: a loop of icy canal out beyond Norway and
+// China. The points are the middle of the canal, in the order the boat sails them.
+{
+  const middle = roundLagoon(75, 82);
+  const reach = [12, 11, 13, 12, 10.5, 13, 12, 13.5, 11, 10.5, 12.5, 11];
+  EPCOT.ice = {
+    x: middle.x,
+    z: middle.z,
+    half: 2.7,
+    from: roundLagoon(75, 62), // where the path from the promenade arrives
+    points: reach.map((r, i) => [middle.x + Math.cos((i * Math.PI) / 6) * r, middle.z + Math.sin((i * Math.PI) / 6) * r]),
+  };
+}
+export const ICE = EPCOT.ice;

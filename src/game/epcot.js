@@ -8,7 +8,7 @@
 // only as plain text on signs.
 
 import * as THREE from 'three';
-import { EPCOT, MONORAIL, roundLagoon } from './layout.js';
+import { EPCOT, ICE, MONORAIL, roundLagoon } from './layout.js';
 import { nameArch } from './shapes.js';
 import { addGroundDetail } from './style.js';
 
@@ -69,6 +69,12 @@ function groundTexture(size) {
     g.beginPath();
     g.arc(px(EPCOT.plaza.x), pz(EPCOT.plaza.z), (EPCOT.plaza.r + grow / 2) * m, 0, Math.PI * 2);
     g.fill();
+    // The path out to the ice boats, between Norway and China.
+    g.lineWidth = (5 + grow) * m;
+    g.beginPath();
+    g.moveTo(px(roundLagoon(75, EPCOT.ring).x), pz(roundLagoon(75, EPCOT.ring).z));
+    g.lineTo(px(ICE.from.x), pz(ICE.from.z));
+    g.stroke();
     g.lineWidth = (6 + grow) * m;
     for (const country of EPCOT.countries) {
       const from = roundLagoon(country.turn, EPCOT.ring);
@@ -464,13 +470,23 @@ export async function buildEpcot(tools) {
     const turn = (i / 64) * 360 + random.range(-2, 2);
     const off = Math.min(turn % 360, 360 - (turn % 360));
     if (off < 16) continue; // the way in
+    if (turn % 360 > 52 && turn % 360 < 98) continue; // the path out to the ice boats
     const spot = roundLagoon(turn, EPCOT.far + random.range(12, 21));
     await put('hex', random.pick(trees), spot.x, spot.z, random.range(5.5, 8.5), random() * 6.28);
     solid(spot.x, spot.z, 1);
   }
+  // Snowy pines round the far side of the ice canal.
+  for (let i = 0; i < 16; i += 1) {
+    const a = (i / 16) * Math.PI * 2;
+    const x = ICE.x + Math.cos(a) * random.range(19.5, 23);
+    const z = ICE.z + Math.sin(a) * random.range(19.5, 23);
+    if (Math.hypot(x - ICE.from.x, z - ICE.from.z) < 12 || Math.hypot(x - EPCOT.x, z - EPCOT.z) < EPCOT.far + 8) continue;
+    await put('hex', random.pick(['tree_single_A', 'tree_single_B', 'trees_A_medium']), x, z, random.range(5.5, 8), random() * 6.28);
+    solid(x, z, 1);
+  }
   // Flower beds and trees beside the way in.
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 9; i += 1) {
+    for (let i = 0; i < 7; i += 1) { // stopping short of the glider's launch pad
       const z = MONORAIL.epcot.z - 6 + i * 6.4;
       const x = plaza.x + side * (Math.abs(z - plaza.z) < plaza.r + 3 ? plaza.r + random.range(5, 9) : random.range(11, 18));
       await put('hex', random.pick(trees), x, z, random.range(5, 7.5), random() * 6.28);

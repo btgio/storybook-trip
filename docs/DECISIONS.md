@@ -211,3 +211,10 @@ The grown-ups' panel has Quiet / Medium / Loud (saved as `omft.volume`, included
 - **No sphere**: the park's famous geodesic sphere is its signature silhouette, so it is not here in any form. The plaza's centrepiece is an original fountain with a gold spire and a ring of flags.
 - **Monorail**: a stop by the Magic Kingdom's gate and one at Epcot's. A button fades the screen and moves the family; `activeBounds` switches to the park she is in. The train is a plain white three-car shape. No ride along the beam yet. The parade only starts while she is in the Magic Kingdom.
 - **Still to come**: two rides, things to collect and friends in Epcot. For now it is a place to walk round.
+
+## D-041 Epcot's two rides and coins
+
+- **Hang-Glider World Flight** (`rides/glider.js`): the family hangs under a rainbow glider and circles the lagoon over all eleven countries. The stick steers left, right, up and down through breeze clouds (pine, ocean and citrus colours) that pop with a chime. Level 3 is a night flight with fireworks over the lagoon. The route clears every rooftop; near take-off and landing the glider centres itself.
+- **Nordic Ice Palace Boat Ride** (`rides/ice.js`): a longboat on a loop of icy canal beyond Norway, round a palace of plain ice crystals. Steer over snowflakes; wave the wand at six plain snowmen to say hello. Level 3 sails under northern lights. The file began as a copy of the Jungle River and keeps its shape; if a third boat ride is ever wanted, the shared part should be pulled out first.
+- The brief's third Epcot ride (Little Chef Kitchen Adventure) is not built.
+- Coins: a trail round the promenade, up to each country's door, down the way in, in the lagoon's shallows and out to the ice boats.

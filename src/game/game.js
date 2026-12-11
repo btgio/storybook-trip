@@ -25,6 +25,8 @@ import { buildPlayground } from './playground.js';
 import { createCarousel } from './rides/carousel.js';
 import { createFlyers } from './rides/flyers.js';
 import { createKiddie } from './rides/kiddie.js';
+import { createGlider } from './rides/glider.js';
+import { createIce } from './rides/ice.js';
 import { createJungle } from './rides/jungle.js';
 import { createLagoon } from './rides/lagoon.js';
 import { createMine } from './rides/mine.js';
@@ -367,7 +369,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     muteEl.textContent = audio.isMuted() ? '\u{1F507}' : '\u{1F50A}';
   };
   // ---- rides ----
-  const rides = [createCarousel({ scene, world }), createFlyers({ scene, world }), createTeacups({ scene, world }), createKiddie({ scene, world }), createLagoon({ scene, world }), createMine({ scene, world }), createJungle({ scene, world, loader, models: MODELS })];
+  const rides = [createCarousel({ scene, world }), createFlyers({ scene, world }), createTeacups({ scene, world }), createKiddie({ scene, world }), createLagoon({ scene, world }), createMine({ scene, world }), createJungle({ scene, world, loader, models: MODELS }), createGlider({ scene }), createIce({ scene, world })];
   const stamps = JSON.parse(localStorage.getItem('omft.rides') || '{}');
   const ridesEl = hud.querySelector('.rides');
   const boardEl = hud.querySelector('.board');
