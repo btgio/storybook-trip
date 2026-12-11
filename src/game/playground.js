@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { mergeInside } from './bake.js';
-import { CRATES, DECKS, DRUMS, EPCOT, LAKE, LANDS, MUSHROOMS, PATHS, PIER, PLAZA, SHIP, alongPath, onShip, roundLagoon } from './layout.js';
+import { ANIMAL, CRATES, DECKS, DRUMS, EPCOT, LAKE, LANDS, MUSHROOMS, PATHS, PIER, PLAZA, SHIP, alongPath, onShip, roundLagoon } from './layout.js';
 
 const PASTELS = ['#f7b7d2', '#a9dcf5', '#ffe08a', '#b9e6c9', '#c9b8f2', '#ffc4a3'];
 
@@ -182,6 +182,23 @@ export function buildPlayground(scene, world) {
     const a = (i / 8) * Math.PI * 2;
     coinSpots.push([EPCOT.plaza.x + Math.cos(a) * 6.6, 1.6, EPCOT.plaza.z + Math.sin(a) * 6.6]);
   }
+
+  // ---- Animal Kingdom ----
+  // A trail round the rock, down every path, a ring in each land, and a line under the dinosaur's ribs.
+  for (let i = 0; i < 24; i += 1) {
+    const a = (i / 24) * Math.PI * 2;
+    coinSpots.push([ANIMAL.x + Math.cos(a) * (ANIMAL.ring + Math.sin(i * 1.3) * 1.2), 0.9, ANIMAL.z + Math.sin(a) * (ANIMAL.ring + Math.sin(i * 1.3) * 1.2)]);
+  }
+  for (const land of Object.values(ANIMAL.lands)) {
+    const d = Math.hypot(land.x - ANIMAL.x, land.z - ANIMAL.z);
+    for (let along = ANIMAL.ring + 5; along < d - land.r; along += 3.2) coinSpots.push([ANIMAL.x + ((land.x - ANIMAL.x) / d) * along, 0.9, ANIMAL.z + ((land.z - ANIMAL.z) / d) * along]);
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2 + 0.4;
+      coinSpots.push([land.x + Math.cos(a) * land.r * 0.5, 0.9, land.z + Math.sin(a) * land.r * 0.5]);
+    }
+  }
+  for (let z = ANIMAL.z + ANIMAL.ring + 6; z < ANIMAL.plaza.z - 4; z += 3) coinSpots.push([ANIMAL.x + Math.sin(z * 0.5) * 1.2, 0.9, z]);
+  for (let i = 0; i < 7; i += 1) coinSpots.push([ANIMAL.lands.dino.x + 5, 1.2, ANIMAL.lands.dino.z - 7.2 + i * 2.4 + 1.2]);
 
   return {
     platforms,

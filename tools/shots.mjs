@@ -690,6 +690,7 @@ for (const [index, name, key, views] of [
   [7, 'glider', 'omft.glider', [[[-2, 5, 412], [-14, 3, 401]]]],
   [8, 'ice', 'omft.ice', [[[52, 16, 440], [79, 2, 419]], [[60, 3.4, 428], [74, 2, 419]]]],
   [9, 'safari', 'omft.safari', [[[-452, 16, 108], [-488, 0, 74]], [[-466, 3.4, 98], [-478, 1.2, 86]]]],
+  [10, 'glowwing', 'omft.glowwing', [[[-452, 8, 150], [-476, 2, 162]], [[-396, 9, 142], [-380, 2, 160]]]],
 ]) {
   if (!want(name)) continue;
   const g = (fn, arg) => page.evaluate(fn, arg);

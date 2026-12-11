@@ -173,6 +173,57 @@ export async function buildAnimal(tools) {
   place(new THREE.Mesh(new THREE.BoxGeometry(1.2, 2, 0.2), mat('#7a5234')), africa.x + 7.2, 1, africa.z + 5.2).rotation.y = 0.7;
   solid(africa.x + 9, africa.z + 7.5, 3.4);
 
+  // ---- the Glow-Wing Grove: giant mushrooms that glow, brightest at night ----
+  const grove = ANIMAL.lands.glow;
+  const caps = ['#6ff2ff', '#ff8ff0', '#b6ff6a', '#c48fff'];
+  for (let i = 0; i < 13; i += 1) {
+    const a = (i / 13) * Math.PI * 2 + 0.2;
+    const toMiddle = Math.atan2(ANIMAL.z - grove.z, ANIMAL.x - grove.x);
+    if (Math.abs(Math.atan2(Math.sin(a - toMiddle), Math.cos(a - toMiddle))) < 0.75) continue; // the way in and the launch pad
+    const d = grove.r + 1.5 + rand() * 5;
+    const h = 2.4 + rand() * 3.6;
+    const x = grove.x + Math.cos(a) * d;
+    const z = grove.z + Math.sin(a) * d;
+    place(new THREE.Mesh(new THREE.CylinderGeometry(0.28 + h * 0.05, 0.4 + h * 0.07, h, 8), mat('#f4efe6', { flatShading: false })), x, h / 2, z);
+    const tone = caps[i % caps.length];
+    const cap = place(new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(tone, { emissive: tone, emissiveIntensity: 0.55, flatShading: false })), x, h - 0.1, z);
+    cap.scale.set(1 + h * 0.34, 0.6 + h * 0.12, 1 + h * 0.34);
+    const c = new THREE.Color(tone);
+    lampSpots.push({ x, y: h + 0.4, z, size: 9, tone: [c.r, c.g, c.b] });
+    solid(x, z, 0.6);
+  }
+
+  // ---- DinoLand: a fossil dig to run through ----
+  const dino = ANIMAL.lands.dino;
+  const bone = mat('#fff6dc', { flatShading: false });
+  // A great rib cage half-buried in the sand: seven arches to run under.
+  for (let i = 0; i < 7; i += 1) {
+    const z = dino.z - 7.2 + i * 2.4;
+    const size = 3.2 + Math.sin((i / 6) * Math.PI) * 1.5;
+    const rib = place(new THREE.Mesh(new THREE.TorusGeometry(size, 0.26, 6, 14, Math.PI), bone), dino.x + 5, 0, z);
+    rib.rotation.y = 0;
+    for (const side of [-1, 1]) solid(dino.x + 5 + side * size, z, 0.4);
+  }
+  const spine = place(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 16.5, 8), bone), dino.x + 5, 4.5, dino.z);
+  spine.rotation.x = Math.PI / 2;
+  // The skull at one end, with a friendly grin.
+  place(new THREE.Mesh(new THREE.SphereGeometry(1.7, 10, 8), bone), dino.x + 5, 3.2, dino.z + 10.4).scale.set(1, 0.9, 1.5);
+  place(new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 2.6), bone), dino.x + 5, 2.3, dino.z + 12.2);
+  for (const side of [-1, 1]) place(new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), mat('#3a3a44')), dino.x + 5 + side * 0.9, 3.7, dino.z + 11.4);
+  place(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 2.6, 8), bone), dino.x + 5, 1.3, dino.z + 10.6);
+  solid(dino.x + 5, dino.z + 10.8, 1.4);
+  // A nest of bright eggs, and three giant footprints leading to it.
+  place(new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.5, 6, 14), mat('#b58c66')), dino.x - 6, 0.3, dino.z + 4).rotation.x = Math.PI / 2;
+  ['#ff8fb8', '#7fd8ff', '#ffd24a', '#b6ff6a'].forEach((tone, i) => {
+    const egg = place(new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), mat(tone, { flatShading: false })), dino.x - 6 + Math.cos(i * 1.6) * 0.7, 0.7, dino.z + 4 + Math.sin(i * 1.6) * 0.7);
+    egg.scale.y = 1.3;
+  });
+  solid(dino.x - 6, dino.z + 4, 2);
+  for (let i = 0; i < 3; i += 1) {
+    const print = place(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.06, 3), mat('#c9a878')), dino.x - 5 + i * 2.6, 0.05, dino.z - 5 + (i % 2) * 2.2);
+    print.rotation.y = Math.PI / 2;
+  }
+
   for (const part of parts) {
     part.castShadow = true;
     part.receiveShadow = true;

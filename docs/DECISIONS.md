@@ -227,3 +227,10 @@ The grown-ups' panel has Quiet / Medium / Loud (saved as `omft.volume`, included
 - **Shared shape**: `jungle.js`, `ice.js` and `safari.js` are three copies of one ride shape (steer over things on a loop, wand at things beside it). That was the fastest way to three rides before Christmas; D-041's "pull the shared part out first" was not done. A fix in one must be checked in the other two. Pull the shared part out after the gift is delivered.
 - **Monorail**: three stops now. Each platform has two buttons, one toward each end, one for each of the other parks.
 - **T-Rex**: stays in the Magic Kingdom's Frontierland for now, near where the game starts, rather than moving to DinoLand as first planned.
+
+## D-043 Glow-Wing Sky Flight, the glowing grove, the fossil dig and coins
+
+- **Glow-Wing Sky Flight** (`rides/glowwing.js`): the family rides a big, round, furry glowing moth (this game's own creature; nothing from any film) in a circle over Animal Kingdom. Every level is at night. Steer in two directions through glowing seeds. The file began as a copy of the glider ride, as D-042 notes for the boat rides; the same warning applies.
+- **Glow-Wing Grove**: giant mushrooms with glowing caps round the launch pad.
+- **DinoLand**: a fossil dig: a great rib cage to run under (with coins), a friendly skull, a nest of bright eggs and giant footprints. No ride there yet.
+- **Coins** round the rock, down every path, in each land and under the ribs.
