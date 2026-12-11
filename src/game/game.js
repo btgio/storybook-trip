@@ -34,7 +34,7 @@ import { createShop } from './shop.js';
 import { styleScene, styleUniforms } from './style.js';
 import { createVoices } from './voices.js';
 import { loadSlot } from './slots.js';
-import { HOME, SHIP, onShip } from './layout.js';
+import { EPCOT, HOME, MONORAIL, SHIP, onShip } from './layout.js';
 import { clamp, lerp, smooth, turnToward } from './util.js';
 import { BOUNDS, CASTLE, PLAZA, buildWorld } from './world.js';
 
@@ -1199,8 +1199,32 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     boardEl.classList.remove('show');
     riding.near = null;
   }
-  // Places where a big button appears: each ride's gate, the cart, each friend, the photos, and the story's two.
+  // ---- the monorail between the two parks ----
+  const travelFade = document.createElement('div');
+  travelFade.className = 'story-fade';
+  ui.appendChild(travelFade);
+  let travelling = false;
+  function travel(to) {
+    if (travelling || !MONORAIL[to]) return;
+    travelling = true;
+    if (rider.on) hopOff();
+    audio.whoosh();
+    travelFade.classList.add('on');
+    setTimeout(() => {
+      const { arrive } = MONORAIL[to];
+      activeBounds = to === 'epcot' ? EPCOT.box : BOUNDS;
+      teleport(arrive.x, arrive.z, arrive.yaw);
+      toast(to === 'epcot' ? '🚝 Welcome to Epcot! The countries of the world are all round the lagoon.' : '🚝 Welcome back to the Magic Kingdom!', 5);
+      setTimeout(() => {
+        travelFade.classList.remove('on');
+        travelling = false;
+      }, 450);
+    }, 700);
+  }
+  // Places where a big button appears: each ride's gate, the cart, each friend, the photos, the monorail and the story's two.
   const stops = [
+    { x: MONORAIL.park.at.x, z: MONORAIL.park.at.z, reach: 3.2, label: '🚝 Monorail to Epcot', go: () => travel('epcot') },
+    { x: MONORAIL.epcot.at.x, z: MONORAIL.epcot.at.z, reach: 3.2, label: '🚝 Monorail to the Magic Kingdom', go: () => travel('park') },
     ...memories.stops(),
     ...story.stops(),
     ...friends.list.map((friend) => ({ x: friend.x, z: friend.z, y: friend.y, reach: 3, label: () => friendLabel(friend), go: () => meetFriend(friend), ready: () => time >= (friend.rest || 0) })),
@@ -1689,7 +1713,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     }
     if (playing && !riding.ride && !story.active()) {
       playClock += dt;
-      if (!parade.isOn() && playClock >= nextParade) {
+      if (!parade.isOn() && playClock >= nextParade && activeBounds === BOUNDS) {
         nextParade = playClock + 300;
         startParade(false);
       }
@@ -1926,6 +1950,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       questAdd,
       voices,
       audio,
+      travel,
       story,
       teleport,
       raptors,

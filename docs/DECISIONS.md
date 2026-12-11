@@ -203,3 +203,11 @@ The grown-ups' panel has Quiet / Medium / Loud (saved as `omft.volume`, included
 
 - The flight in the story is now drawn as an aeroplane cabin: a window with the sky, clouds and wing going by (and Florida sliding into view for the last fifth of the minute), and her sister in the next seat. The game itself is unchanged: one big button for a minute. It is still ordinary page elements, no 3D.
 - The grown-ups' panel has "Check this iPad": Home Screen install, offline copy, which faces have no photo, voices, the story video, trip photos, measured speed and the sound setting, each marked done, to do or optional. It only reads what is on the iPad; nothing is sent anywhere.
+
+## D-040 Epcot, first version, and the monorail
+
+- **Where**: Epcot is a second walkable area 440 m south of the Magic Kingdom's middle (`EPCOT` in `layout.js`), beyond the mountain ring, which becomes its northern backdrop. As in the real park you come in from the north; the lagoon lies ahead; the eleven countries ring it in their real order, Mexico first on the left round to Canada on the right, The American Adventure straight across.
+- **What is built** (`epcot.js`): painted ground, lagoon (a paddle at the edge), promenade, an entrance plaza, a plain name sign for each country, lamps, woods. Each country is suggested by ordinary real-world architecture built from plain shapes (stepped pyramid, timber hall, round blue-roofed hall, bell tower, columned brick hall, red gate and pagoda, sand tower, town house and iron tower, stone lodge), with two made from kit houses (Germany, United Kingdom). None is a copy of the park's own pavilion buildings.
+- **No sphere**: the park's famous geodesic sphere is its signature silhouette, so it is not here in any form. The plaza's centrepiece is an original fountain with a gold spire and a ring of flags.
+- **Monorail**: a stop by the Magic Kingdom's gate and one at Epcot's. A button fades the screen and moves the family; `activeBounds` switches to the park she is in. The train is a plain white three-car shape. No ride along the beam yet. The parade only starts while she is in the Magic Kingdom.
+- **Still to come**: two rides, things to collect and friends in Epcot. For now it is a place to walk round.

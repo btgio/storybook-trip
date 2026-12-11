@@ -727,6 +727,44 @@ if (want('check')) {
   console.log('check:', await page.evaluate(() => [document.querySelector('.check-now').textContent, ...[...document.querySelectorAll('.check-list li')].map((li) => `[${li.className}] ${li.textContent}`)].join('\n  ')));
   await page.locator('.panel:visible .close').first().click();
 }
+if (want('epcot')) {
+  // Epcot: an overview, each side of the lagoon, the way in, then the monorail there and back.
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  for (const [name, from, to] of [
+    ['above', [0, 150, 350], [0, 0, 430]],
+    ['entrance', [0, 7, 355], [0, 3, 390]],
+    ['east', [6, 9, 418], [42, 3, 436]],
+    ['south', [0, 9, 430], [0, 4, 485]],
+    ['west', [-6, 9, 418], [-42, 3, 436]],
+    ['station', [2, 4, 366], [12, 1.5, 356]],
+    ['parkstation', [4, 4, 46], [14, 1.5, 56]],
+  ]) {
+    if (process.env.ONLY_VIEW && process.env.ONLY_VIEW !== name) continue;
+    await shot(from, to);
+    await snap(`epcot-${name}`, 2500);
+  }
+  if (!process.env.LOOK_ONLY) {
+    await shot(null, null);
+    const where = () => g(() => { const p = window.__game.debug.hero.root.position; return `${p.x.toFixed(1)}, ${p.z.toFixed(1)}`; });
+    const button = () => g(() => { const b = document.querySelector('.board'); return b && b.offsetParent ? b.textContent.trim() : 'none'; });
+    await g(() => { const d = window.__game.debug; d.hero.root.position.set(14, 0, 52.4); Object.assign(d.air, { y: 0, vy: 0, grounded: true }); });
+    await page.waitForTimeout(2500);
+    console.log('at the park stop:', await where(), '| button:', await button());
+    await page.click('.board', { force: true });
+    await page.waitForTimeout(4500);
+    console.log('after the ride:', await where(), '| toast:', await g(() => document.querySelector('.toast').textContent));
+    await snap('epcot-arrive', 2500);
+    // Walk toward the lagoon for a while, then try to leave the park's edge.
+    await g(() => { const d = window.__game.debug; d.hero.root.position.set(0, 0, 400); });
+    await snap('epcot-walk', 2500);
+    await g(() => { const d = window.__game.debug; d.hero.root.position.set(12, 0, 359.2); });
+    await page.waitForTimeout(2500);
+    console.log('at the Epcot stop:', await where(), '| button:', await button());
+    await page.click('.board', { force: true });
+    await page.waitForTimeout(4500);
+    console.log('back again:', await where(), '| toast:', await g(() => document.querySelector('.toast').textContent));
+  }
+}
 if (want('volume')) {
   // The volume setting in the grown-ups' panel: picks, saves, and survives a reload.
   await page.click('.gear');

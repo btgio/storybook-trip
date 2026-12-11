@@ -137,6 +137,7 @@ export const RIDE_PADS = [
   [69, -113, 19], // Storybook Kiddie Coaster
   [-41, -120, 20], // Sparkle Mine Train
   [-76, 24, 20], // Jungle River
+  [14, 56, 10], // the monorail stop by the gate
 ];
 
 // The Jungle River: a loop of water south-west of Adventureland. The points
@@ -199,3 +200,23 @@ export const COMING_SOON = [
   ['Friendly Ghost Manor', -49, -60],
   ['Galaxy Coaster', 63, -29],
 ];
+
+// Epcot: a second park, far to the south of the Magic Kingdom, beyond the
+// mountains that ring it (which reach to about z = 270). As in the real one, you come in from the north, the lagoon lies
+// ahead, and the eleven countries ring it: Mexico first on your left, round
+// to Canada on your right. `turn` is degrees round the lagoon from the way in.
+export const EPCOT = { x: 0, z: 440, lagoon: 24, ring: 31, ringWidth: 7, far: 45 };
+EPCOT.plaza = { x: 0, z: 376, r: 13 };
+EPCOT.box = { xMin: -66, xMax: 66, zMin: 351, zMax: 506 };
+EPCOT.countries = ['Mexico', 'Norway', 'China', 'Germany', 'Italy', 'The American Adventure', 'Japan', 'Morocco', 'France', 'United Kingdom', 'Canada'].map((name, i) => ({ name, turn: 30 * (i + 1) }));
+// A spot `distance` metres from the middle of the lagoon, `turn` degrees round from the way in (clockwise seen walking in).
+export const roundLagoon = (turn, distance) => {
+  const a = (turn * Math.PI) / 180;
+  return { x: EPCOT.x + Math.sin(a) * distance, z: EPCOT.z - Math.cos(a) * distance, out: { x: Math.sin(a), z: -Math.cos(a) } };
+};
+// The monorail: one stop by the Magic Kingdom's gate, one at Epcot's. `at` is
+// where its button appears; `arrive` is where the family steps off.
+export const MONORAIL = {
+  park: { x: 14, z: 55.5, at: { x: 14, z: 52.6 }, arrive: { x: 9, z: 50, yaw: Math.PI } },
+  epcot: { x: 12, z: 356.5, at: { x: 12, z: 359.4 }, arrive: { x: 0, z: 363, yaw: 0 } },
+};

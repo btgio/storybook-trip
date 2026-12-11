@@ -14,6 +14,7 @@ import { createBatch, mergeInside } from './bake.js';
 import { fromHsl, toHsl } from './dress.js';
 import { glowUniforms, makeGlow } from './glow.js';
 import { dressLands } from './lands.js';
+import { buildEpcot } from './epcot.js';
 import { buildSets } from './sets.js';
 import { addGroundDetail } from './style.js';
 import { ARCHES, BOUNDS, CASTLE, CENTER, COMING_SOON, LAKE, LANDS, PATHS, PLAZA, STREET, alongPath, onPath, onWalkway } from './layout.js';
@@ -249,7 +250,7 @@ export async function buildWorld(scene, loader, base = './models') {
   });
 
   // ---- ground ----
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshLambertMaterial({ color: '#8fcb5c' }));
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshLambertMaterial({ color: '#8fcb5c' }));
   grass.rotation.x = -Math.PI / 2;
   grass.position.y = -0.02;
   grass.receiveShadow = true;
@@ -939,6 +940,8 @@ export async function buildWorld(scene, loader, base = './models') {
   scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(cordPoints), cord));
 
   // ---- merge everything that never moves ----
+  // The second park and the monorail stops (after the water, which it adds to).
+  await buildEpcot({ scene, put, solid, random, lampSpots, batch, waters });
   const baked = batch.build(scene);
 
   // ---- the lights that come on at night ----
