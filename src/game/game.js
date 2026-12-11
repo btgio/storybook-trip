@@ -133,6 +133,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     quality.total += seconds;
     if (quality.total < 5) return;
     const fps = quality.frames / quality.total;
+    quality.fps = fps;
     quality.frames = 0;
     quality.total = 0;
     if (fps < 38) quality.slow += 1;
@@ -572,6 +573,12 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         <button class="wide load-backup">Restore from a file</button>
         <span class="now backup-now">A backup holds the faces, voices, trip photos and her progress (not the story video, which can be very large). Keep it somewhere safe in case the iPad is replaced.</span>
       </div>
+      <div class="drawing check">
+        <span class="label">Check</span>
+        <button class="wide run-check">Check this iPad</button>
+        <span class="now check-now">Lists what is set up on this iPad and what is still missing, before it is wrapped.</span>
+        <ul class="check-list"></ul>
+      </div>
       <div class="drawing tripphotos">
         <span class="label">Trip photos</span>
         <button class="wide add-photos">Add photos</button>
@@ -772,6 +779,48 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     panel.querySelectorAll('.drawing .pick').forEach((button) => button.classList.toggle('on', button.dataset.q === quality.choice));
     panel.querySelector('.quality-now').textContent = quality.choice === 'auto' ? (quality.light ? 'Auto chose Light: this iPad runs smoother without the glow.' : 'Auto is using Full.') : quality.choice === 'light' ? 'Lighter drawing: no glow, softer shadows, smoother on older iPads.' : 'Full drawing with glow.';
   };
+  // ---- the self-check: what is set up on this iPad, and what is missing ----
+  panel.querySelector('.run-check').addEventListener('click', async () => {
+    const list = panel.querySelector('.check-list');
+    list.innerHTML = '<li class="wait">Checking…</li>';
+    const lines = []; // [state, words]: 'ok', 'todo' (something to do) or 'note'
+    const everyone = [...FAMILY, ...OTHERS];
+    try {
+      const installed = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+      lines.push(installed ? ['ok', 'Installed on the Home Screen.'] : ['todo', 'Not on the Home Screen yet. In Safari tap Share, then "Add to Home Screen", and add the photos in that copy: it keeps its own.']);
+      const offline = Boolean(navigator.serviceWorker && navigator.serviceWorker.controller);
+      lines.push(offline ? ['ok', 'Saved for playing with no internet.'] : ['todo', 'Not saved for offline yet. Stay online for a minute, then close and reopen the game.']);
+      if (navigator.storage && navigator.storage.persisted) {
+        const kept = await navigator.storage.persisted();
+        if (!kept && !installed) lines.push(['note', 'iPadOS may clear a web page\'s saved photos after weeks without use. The Home Screen copy is not cleared that way.']);
+      }
+      const missing = [];
+      for (const member of everyone) if (!(await faceStore.get(member.id))) missing.push(member.name);
+      lines.push(missing.length ? ['todo', `No photo yet for: ${missing.join(', ')}.`] : ['ok', `All ${everyone.length} faces have a photo.`]);
+      let spoken = 0;
+      for (const member of everyone) if (await voices.has(member.id)) spoken += 1;
+      lines.push(spoken ? ['ok', `${spoken} of ${everyone.length} voices recorded.`] : ['note', voices.supported ? 'No voices recorded (optional).' : 'This iPad cannot record voices here (optional).']);
+      lines.push((await mediaStore.get('bestday')) ? ['ok', 'The story video is chosen.'] : ['todo', 'No story video yet: the hotel door opens on a card instead.']);
+      lines.push(memories.count() ? ['ok', `${memories.count()} trip photos on easels.`] : ['note', 'No trip photos added (optional).']);
+      const fps = quality.fps;
+      if (!fps) lines.push(['note', 'Speed: play for ten seconds, then check again.']);
+      else if (fps >= 40) lines.push(['ok', `Runs smoothly (about ${Math.round(fps)} pictures a second).`]);
+      else if (quality.light) lines.push([fps >= 24 ? 'ok' : 'note', `About ${Math.round(fps)} pictures a second on the lighter drawing setting.`]);
+      else lines.push(['todo', `About ${Math.round(fps)} pictures a second: set Drawing to Light for a smoother game.`]);
+      lines.push(['note', `Sound is ${audio.isMuted() ? 'switched off (the 🔊 button in the park)' : `on, volume ${audio.volume()}`}.`]);
+    } catch (error) {
+      lines.push(['todo', 'The check could not read this iPad\'s saved data. Close the game fully and open it again.']);
+    }
+    list.innerHTML = '';
+    for (const [state, words] of lines) {
+      const item = document.createElement('li');
+      item.className = state;
+      item.textContent = words;
+      list.appendChild(item);
+    }
+    const todo = lines.filter(([state]) => state === 'todo').length;
+    panel.querySelector('.check-now').textContent = todo ? `${todo} thing${todo === 1 ? '' : 's'} still to do:` : 'Everything is in place.';
+  });
   const showVolume = () => panel.querySelectorAll('.volume .vol').forEach((button) => button.classList.toggle('on', button.dataset.v === audio.volume()));
   showVolume();
   panel.querySelectorAll('.volume .vol').forEach((button) => {

@@ -466,7 +466,8 @@ if (want('story')) {
   await snap('story-door', 2500);
   console.log('5.', await where(), '| button:', await button());
   await page.click('.board', { force: true });
-  await page.waitForTimeout(2200);
+  await page.waitForFunction(() => document.querySelector('.theatre').classList.contains('open'), null, { timeout: 60000 }).catch(() => {});
+  await page.waitForTimeout(4000);
   console.log('6.', await where(), '| video playing:', await g(() => { const v = document.querySelector('.theatre video'); return JSON.stringify({ open: document.querySelector('.theatre').classList.contains('open'), hasVideo: document.querySelector('.theatre').classList.contains('has-video'), paused: v.paused, t: +v.currentTime.toFixed(2), w: v.videoWidth }); }));
   await page.screenshot({ path: 'clips/shot-story-video.jpg', type: 'jpeg', quality: 88 });
   await page.waitForTimeout(6500);
@@ -714,6 +715,17 @@ for (const [index, name, key, views] of [
     await page.click('.medal .close', { force: true });
   }
   console.log(`${name}: sky target after the night level (0 is day):`, await g(() => window.__game.debug.sky.target));
+}
+if (want('check')) {
+  // The self-check in the grown-ups' panel.
+  await page.waitForTimeout(8000);
+  await page.click('.gear');
+  await page.click('.run-check', { force: true });
+  await page.waitForFunction(() => document.querySelectorAll('.check-list li').length > 3, null, { timeout: 60000 });
+  await page.evaluate(() => document.querySelector('.check').scrollIntoView ? (document.querySelector('.panel .sheet').scrollTop = document.querySelector('.check').offsetTop - 40) : 0);
+  await snap('check', 600);
+  console.log('check:', await page.evaluate(() => [document.querySelector('.check-now').textContent, ...[...document.querySelectorAll('.check-list li')].map((li) => `[${li.className}] ${li.textContent}`)].join('\n  ')));
+  await page.locator('.panel:visible .close').first().click();
 }
 if (want('volume')) {
   // The volume setting in the grown-ups' panel: picks, saves, and survives a reload.

@@ -49,15 +49,30 @@ export function createPrologue(game) {
   const flight = document.createElement('div');
   flight.className = 'flight';
   flight.innerHTML = `
-    <div class="clouds"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="bins"></div>
     <div class="route"><span>🏠</span><div class="line"><b></b><i class="plane">✈️</i></div><span>🌴</span></div>
-    <div class="cabin">
-      <div class="window"><div class="baby"><div class="photo"></div><div class="emoji">👶</div><div class="tear">💧</div><div class="zzz">💤</div></div></div>
-      <div class="who"></div>
-      <div class="mood"><i></i></div>
-      <div class="hint"></div>
+    <div class="row">
+      <div class="pane">
+        <div class="sky">
+          <div class="sun"></div>
+          <div class="clouds"><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="shore"><span>🌴</span><span>🏰</span><span>🌴</span></div>
+          <div class="wing"></div>
+        </div>
+        <div class="blind"></div>
+      </div>
+      <div class="side">
+        <div class="cabin">
+          <div class="headrest"></div>
+          <div class="window"><div class="baby"><div class="photo"></div><div class="emoji">👶</div><div class="tear">💧</div><div class="zzz">💤</div></div></div>
+          <div class="belt"></div>
+          <div class="who"></div>
+          <div class="mood"><i></i></div>
+          <div class="hint"></div>
+        </div>
+        <button class="peek">🙈 Peekaboo!</button>
+      </div>
     </div>
-    <button class="peek">🙈 Peekaboo!</button>
     <div class="hearts"></div>`;
   ui.appendChild(flight);
   const baby = flight.querySelector('.baby');
@@ -80,7 +95,7 @@ export function createPrologue(game) {
     baby.classList.add('giggle');
     const heart = document.createElement('span');
     heart.textContent = ['💗', '💖', '⭐', '💕'][state.taps % 4];
-    heart.style.left = `${38 + Math.random() * 24}%`;
+    heart.style.left = `${54 + Math.random() * 24}%`;
     hearts.appendChild(heart);
     setTimeout(() => heart.remove(), 1400);
     if (state.taps % 4 === 0) peek.textContent = PEEKS[(state.taps / 4) % PEEKS.length];
@@ -247,6 +262,7 @@ export function createPrologue(game) {
       flight.classList.toggle('fussy', fussy);
       hint.textContent = fussy ? `Uh-oh, ${names.sister} is getting fussy. Tap, tap, tap!` : state.mood > 0.75 ? `${names.sister} is giggling!` : `Keep ${names.sister} smiling until we land.`;
       const k = Math.min(1, state.clock / FLIGHT_SECONDS);
+      flight.classList.toggle('near', k > 0.8); // Florida comes into view in the window
       plane.style.left = `${k * 100}%`;
       flown.style.width = `${k * 100}%`;
       if (state.clock >= FLIGHT_SECONDS) land();

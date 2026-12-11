@@ -198,3 +198,8 @@ Both are original designs and names; nothing is taken from the real attractions 
 ## D-038 Volume setting
 
 The grown-ups' panel has Quiet / Medium / Loud (saved as `omft.volume`, included in backups). The park's speaker button still turns everything off and on. Recorded family voices play through the iPad's own media volume and are not scaled by this setting (iPadOS does not let a page change an audio clip's volume).
+
+## D-039 The flight as a cabin, and a self-check
+
+- The flight in the story is now drawn as an aeroplane cabin: a window with the sky, clouds and wing going by (and Florida sliding into view for the last fifth of the minute), and her sister in the next seat. The game itself is unchanged: one big button for a minute. It is still ordinary page elements, no 3D.
+- The grown-ups' panel has "Check this iPad": Home Screen install, offline copy, which faces have no photo, voices, the story video, trip photos, measured speed and the sound setting, each marked done, to do or optional. It only reads what is on the iPad; nothing is sent anywhere.
