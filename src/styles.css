@@ -1541,3 +1541,118 @@ body {
 .check-list li.todo { font-weight: 700; }
 .check-list li.note::before { content: 'i'; background: #b9ad9a; }
 .check-list li.wait { padding-left: 0; }
+
+/* How many times Cousin Snowman has been found: beside the autograph book, once the first is found. */
+.hud .pill.snow {
+  top: calc(228px + env(safe-area-inset-top));
+  left: calc(166px + env(safe-area-inset-left));
+  display: none;
+}
+.hud .pill.snow.show { display: flex; }
+
+/* Fly Home: the cabin again, at sunset, with clouds to tap. */
+/* (the page's layers ignore touches unless they say otherwise; the story's flight sits inside one that does) */
+.flight.homeward { pointer-events: auto; }
+.flight.homeward .sky { background: linear-gradient(#4a4aa8, #e58ac0 55%, #ffc08f); }
+.flight.homeward .sun { top: 52%; background: #ffd27a; }
+.flight.homeward .pane { width: clamp(300px, 46vw, 560px); border-radius: 40% / 34%; }
+.flight.homeward .sky { border-radius: 40% / 34%; }
+.flight.homeward .cabin { border-radius: 34px; padding: 22px 28px; }
+.flight.homeward .who { font-size: 34px; }
+.flight.homeward .tally { margin-top: 10px; font-size: 34px; font-weight: 800; color: #ffffff; }
+.tapclouds { position: absolute; inset: 0; }
+.tapcloud {
+  position: absolute;
+  left: 100%;
+  width: 150px;
+  height: 84px;
+  border: 0;
+  padding: 0;
+  background: none;
+  font-size: 62px;
+  line-height: 84px;
+  cursor: pointer;
+  touch-action: manipulation;
+  animation: cloud-past linear forwards;
+}
+.tapcloud::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 30px;
+  width: 104px;
+  height: 40px;
+  border-radius: 40px;
+  background: #ffffff;
+  box-shadow: 30px -18px 0 6px #ffffff, 62px -2px 0 -2px #ffffff;
+}
+.tapcloud.done::before { display: none; }
+.tapcloud.done { animation-play-state: paused; scale: 1.25; transition: scale 0.25s ease, opacity 1.2s ease 0.6s; opacity: 0; }
+
+/* The scrapbook she tells the trip from. (Its class names carry a prefix: plain ones like .title already mean other things.) */
+.tripbook .tb-telling {
+  margin: 4px 0 12px;
+  padding: 10px 16px;
+  border-radius: 18px;
+  background: #fff3c9;
+  font-size: 22px;
+  font-weight: 700;
+  color: #5c4a40;
+}
+.tripbook .tb-telling.said { animation: said 0.35s ease; }
+@keyframes said {
+  from { scale: 0.94; }
+  60% { scale: 1.03; }
+}
+.tripbook .tb-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.tripbook .tb-page {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 10px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 4px 0 rgba(59, 47, 42, 0.14);
+  font: inherit;
+  text-align: left;
+  color: #3b2f2a;
+  cursor: pointer;
+}
+.tripbook .tb-icon { grid-row: 1 / 3; font-size: 38px; text-align: center; }
+.tripbook .tb-what { font-size: 19px; font-weight: 800; }
+.tripbook .tb-how { font-size: 20px; color: #7a6a5f; }
+.tripbook .tb-page:active { translate: 0 3px; box-shadow: 0 1px 0 rgba(59, 47, 42, 0.14); }
+
+/* The camera flash for the family photo. */
+.photo-flash {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 40;
+}
+.photo-flash.go { animation: photo-flash 0.7s ease-out; }
+@keyframes photo-flash {
+  from { opacity: 0.95; }
+  to { opacity: 0; }
+}
+
+.tripbook .sheet { position: relative; }
+.tripbook .close {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 50%;
+  background: #f2e6d0;
+  font-size: 24px;
+  font-weight: 800;
+  color: #5c4a40;
+  cursor: pointer;
+}

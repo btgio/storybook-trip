@@ -809,6 +809,79 @@ if (want('animal')) {
     console.log('then:', await where(), '| toast:', await g(() => document.querySelector('.toast').textContent));
   }
 }
+if (want('snowmen')) {
+  // Find Cousin Snowman: walk up to each of the eight, press the button, read what he says.
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  const button = () => g(() => { const b = document.querySelector('.board'); return b && b.offsetParent ? b.textContent.trim() : 'none'; });
+  const spots = await g(() => window.__game.debug.snowmen.list.map((item) => ({ id: item.spot.id, x: item.spot.x, z: item.spot.z })));
+  let park = 'park';
+  for (const spot of spots) {
+    const want = spot.z > 300 ? 'epcot' : spot.x < -300 ? 'animal' : 'park';
+    if (want !== park) {
+      await g((to) => window.__game.debug.travel(to), want);
+      await page.waitForTimeout(4000);
+      park = want;
+    }
+    await g(([x, z]) => { const d = window.__game.debug; d.hero.root.position.set(x + 1.3, 0, z + 1.3); Object.assign(d.air, { y: 0, vy: 0, grounded: true }); }, [spot.x, spot.z]);
+    await page.waitForTimeout(2500);
+    const before = await button();
+    if (['cart', 'ice', 'dino'].includes(spot.id)) await snap(`snowman-${spot.id}-hiding`, 500);
+    await page.click('.board', { force: true });
+    await page.waitForTimeout(1500);
+    console.log(`${spot.id}: "${before}" ->`, await g(() => document.querySelector('.toast').textContent), '| pill', await g(() => document.querySelector('.pill.snow .n').textContent));
+    if (['cart', 'ice', 'dino'].includes(spot.id)) await snap(`snowman-${spot.id}-found`, 2500);
+  }
+  console.log('saved:', await g(() => localStorage.getItem('omft.snowmen')), '| button now:', await button());
+  await g(() => window.__game.debug.travel('park'));
+  await page.waitForTimeout(4000);
+}
+if (want('flyhome')) {
+  // Fly Home: the flight, the house, the scrapbook, the family photo, and back.
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  const where = () => g(() => { const p = window.__game.debug.hero.root.position; return `${p.x.toFixed(1)}, ${p.z.toFixed(1)}`; });
+  const button = () => g(() => { const b = document.querySelector('.board'); return b && b.offsetParent ? b.textContent.trim() : 'none'; });
+  const stand = (x, z) => g(([px, pz]) => { const d = window.__game.debug; d.hero.root.position.set(px, 0, pz); Object.assign(d.air, { y: 0, vy: 0, grounded: true }); }, [x, z]);
+  await stand(-12, 51.6);
+  await page.waitForTimeout(2500);
+  console.log('1. at the signpost:', await button());
+  await snap('flyhome-sign', 300);
+  await page.click('.board', { force: true });
+  // Wait for a cloud to drift in, and tap it the moment it is there.
+  await page.waitForFunction(() => { const cloud = document.querySelector('.tapcloud:not(.done)'); if (!cloud) return false; cloud.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); return true; }, null, { timeout: 120000 });
+  const clouds = await g(() => document.querySelectorAll('.tapcloud').length);
+  await snap('flyhome-flight', 800);
+  console.log('2. step:', await g(() => window.__game.debug.finale.step));
+  console.log('2. flight open:', await g(() => document.querySelector('.flight.homeward').classList.contains('open')), '| clouds', clouds, '| tally', await g(() => document.querySelector('.homeward .tally').textContent));
+  console.log('2. on top of the Land button:', await g(() => { const r = document.querySelector('.homeward .land').getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return top ? `${top.tagName}.${top.className}` : 'nothing'; }));
+  if (process.env.STOP_AFTER === '2') { console.log('2. tally', await g(() => document.querySelector('.homeward .tally').textContent)); process.exit(0); }
+  await page.click('.homeward .land', { force: true });
+  await page.waitForTimeout(4000);
+  console.log('3. landed at:', await where(), '| step:', await g(() => window.__game.debug.finale.step), '| toast:', await g(() => document.querySelector('.toast').textContent), '| problems:', problems.join(' / ') || 'none');
+  await snap('flyhome-house', 2500);
+  const home = await g(() => { const d = window.__game.debug; return d.finale.stops().map((s) => [s.x, s.z]); });
+  await stand(home[0][0], home[0][1] + 1.2);
+  await page.waitForTimeout(2500);
+  console.log('4. by the grandparents:', await button());
+  await page.click('.board', { force: true });
+  await page.waitForTimeout(800);
+  await g(() => document.querySelector('.tripbook .tb-page').click());
+  await snap('flyhome-book', 800);
+  console.log('5. scrapbook pages:', await g(() => document.querySelectorAll('.tripbook .tb-page').length), '| telling:', await g(() => document.querySelector('.tripbook .tb-telling').textContent));
+  await page.click('.tripbook .close', { force: true });
+  await stand(home[1][0], home[1][1]);
+  await page.waitForTimeout(2500);
+  console.log('6. photo spot:', await button());
+  await page.click('.board', { force: true });
+  await snap('flyhome-photo', 5000);
+  await page.waitForFunction(() => window.__game.debug.shot === null, null, { timeout: 200000 });
+  console.log('7. after the photo, camera free again:', await g(() => window.__game.debug.shot === null));
+  await stand(home[2][0], home[2][1]);
+  await page.waitForTimeout(2500);
+  console.log('8. going back:', await button());
+  await page.click('.board', { force: true });
+  await page.waitForTimeout(3000);
+  console.log('9. back at:', await where(), '| toast:', await g(() => document.querySelector('.toast').textContent), '| finale on:', await g(() => window.__game.debug.finale.isOn()));
+}
 if (want('volume')) {
   // The volume setting in the grown-ups' panel: picks, saves, and survives a reload.
   await page.click('.gear');

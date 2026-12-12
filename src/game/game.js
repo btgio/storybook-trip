@@ -33,7 +33,9 @@ import { createLagoon } from './rides/lagoon.js';
 import { createMine } from './rides/mine.js';
 import { createSafari } from './rides/safari.js';
 import { createTeacups } from './rides/teacups.js';
-import { starGeometry } from './shapes.js';
+import { nameArch, starGeometry } from './shapes.js';
+import { createFinale } from './finale.js';
+import { createSnowmen } from './snowmen.js';
 import { createShop } from './shop.js';
 import { styleScene, styleUniforms } from './style.js';
 import { createVoices } from './voices.js';
@@ -348,6 +350,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     <button class="pill coins" aria-label="Prize shop"><span class="coin"></span><span class="n"></span><span class="bag">🛍️</span></button>
     <div class="pill stamps"><span class="ticket">🎟</span><span class="rides"></span></div>
     <button class="pill book" aria-label="Autograph book"><span class="ticket">📖</span><span class="n"></span></button>
+    <div class="pill snow"><span class="ticket">⛄</span><span class="n"></span></div>
     <div class="pill quest"></div>
     <button class="jump" aria-label="Jump"><span>⬆</span></button>
     <button class="board"></button>
@@ -690,6 +693,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       if (!face) return;
       try {
         await person.setFace(face);
+        if (person.id === 'cousin') snowmen.setFace(face);
       } catch (error) {
         toast(`That photo could not be shown. (${reason(error)})`, 7);
         return;
@@ -704,6 +708,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     row.querySelector('.remove').addEventListener('click', async () => {
       await faceStore.remove(person.id);
       await person.setFace(null);
+      if (person.id === 'cousin') snowmen.setFace(null);
     });
     rows.appendChild(row);
   }
@@ -1088,6 +1093,123 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     },
   });
 
+  // ---- Find Cousin Snowman: eight hiding places across the three parks ----
+  const snowmen = createSnowmen({ scene, colliders: world.colliders });
+  faceStore.get('cousin').then((saved) => snowmen.setFace(saved)).catch(() => {});
+  const snowPill = hud.querySelector('.pill.snow');
+  const showSnow = () => {
+    snowPill.querySelector('.n').textContent = `${snowmen.count()} / ${snowmen.total}`;
+    snowPill.classList.toggle('show', snowmen.count() > 0);
+  };
+  showSnow();
+  const foundSnowman = (item, first, line) => {
+    const { x, z } = item.spot;
+    burst(x, 1.4, z, first ? 70 : 30, { speed: 4.5, size: 0.4, span: 1.2, up: 2, color: new THREE.Color('#ffffff') });
+    audio.boing();
+    audio.sparkle();
+    people.forEach((person) => person.cheer());
+    if (!first) {
+      toast(`⛄ "${line}"`, 4);
+      return;
+    }
+    addCoins(15);
+    showSnow();
+    if (snowmen.count() === snowmen.total) {
+      addCoins(100);
+      audio.fanfare();
+      toast(`⛄ "${line}"  You found Cousin Snowman all ${snowmen.total} times! +100 coins`, 8);
+    } else if (snowmen.count() === 1) {
+      toast(`⛄ "${line}"  Cousin Snowman is hiding in ${snowmen.total - 1} more places, in all three parks!`, 7);
+    } else {
+      toast(`⛄ "${line}"  That is ${snowmen.count()} of ${snowmen.total}!`, 5);
+    }
+  };
+
+  // ---- Fly Home: the end of the trip, at Anya and Peepaw's house ----
+  const FLY_HOME = { x: -12, z: 52.4 };
+  {
+    const sign = nameArch('Fly Home', { width: 4.4, height: 2.9, color: '#3b6fd6' });
+    sign.position.set(FLY_HOME.x, 0, FLY_HOME.z + 2);
+    scene.add(sign);
+    for (const side of [-2.2, 2.2]) world.colliders.push({ x: FLY_HOME.x + side, z: FLY_HOME.z + 2, r: 0.4 });
+  }
+  const welcome = nameArch('Welcome Home!', { width: 8.5, height: 4.8, color: '#e8475c' });
+  welcome.position.set(HOME.folks.x, 0, HOME.folks.z - 1.5);
+  welcome.visible = false;
+  scene.add(welcome);
+  const RIDE_LINES = {
+    carousel: 'We rode the golden horses round and round!',
+    flyers: 'We flew up high on the elephants!',
+    teacups: 'We spun super fast in the teacups!',
+    kiddie: 'We zoomed on the roller coaster!',
+    lagoon: 'I fired star cannons on a pirate ship!',
+    mine: 'We scooped up sparkly gems on the mine train!',
+    jungle: 'We said hello to baby dinosaurs on the river!',
+    glider: 'We flew over the whole world on a glider!',
+    ice: 'We sailed past snowmen at the ice palace!',
+    safari: 'Look at the giraffe we saw on safari!',
+    glowwing: 'We rode a giant glowing moth at night!',
+  };
+  const finale = createFinale({
+    ui,
+    audio,
+    names: { grandma: OTHERS[0].name, grandpa: OTHERS[1].name },
+    teleport,
+    setBounds: (box) => {
+      activeBounds = box || BOUNDS;
+    },
+    setSky: (k) => {
+      sky.target = k;
+      showSky();
+    },
+    // `spread` and `forward` move them out beside the family for the photo.
+    placeFolks: (atHome, spread = 1.5, forward = 0) => {
+      [others[0], others[1]].forEach((person, i) => {
+        const spec = OTHERS[i];
+        person.root.position.set(atHome ? HOME.folks.x + (i ? spread : -spread) : spec.x, 0, atHome ? HOME.folks.z + forward : spec.z);
+        person.home = atHome ? 0 : spec.yaw;
+        person.root.rotation.y = person.home;
+      });
+    },
+    banner: (on) => {
+      welcome.visible = on;
+    },
+    hearts: (x, z) => burst(x, 2, z, 46, { speed: 3.6, size: 0.42, span: 1.4, up: 2.2, color: new THREE.Color('#ff6fa8') }),
+    cheer: () => {
+      people.forEach((person) => person.cheer());
+      others[0].cheer();
+      others[1].cheer();
+    },
+    voice: (ids) => voices.say(ids),
+    say: (words, seconds) => toast(words, seconds),
+    look: (from, to) => {
+      debug.shot = from ? { from, to } : null;
+    },
+    // What she did on the trip, one line of the scrapbook each.
+    trip: () => {
+      const medals = ['', '🥉', '🥈', '🥇'];
+      const pages = rides.map((ride) => {
+        const best = ride.levels ? ride.levels().map((level) => level.medal || 0) : [];
+        const won = best.filter((m) => m > 0);
+        return {
+          icon: ride.icon,
+          title: ride.name,
+          note: won.length ? best.map((m) => medals[m] || '·').join(' ') : 'Next time!',
+          line: won.length ? RIDE_LINES[ride.id] || `We rode the ${ride.name}!` : 'We saved that one for next time!',
+        };
+      });
+      pages.push({ icon: '⭐', title: 'Star Keys', note: `${found.size} of ${keys.length}`, line: found.size ? `I found ${found.size} Star Keys hidden in the park!` : 'There are Star Keys hidden all over the park!' });
+      pages.push({ icon: '⛄', title: 'Cousin Snowman', note: `${snowmen.count()} of ${snowmen.total}`, line: snowmen.count() ? `I found Cousin hiding in the snow ${snowmen.count()} times!` : 'Cousin was hiding somewhere. I will find him next time!' });
+      pages.push({ icon: '🪙', title: 'Coins', note: String(coinTotal), line: `I have ${coinTotal} coins for the prize shop!` });
+      return pages;
+    },
+    onFinish: () => {
+      teleport(start.x, start.z, Math.PI);
+      audio.fanfare();
+      toast('🏰 Welcome back to the Magic Kingdom!', 5);
+    },
+  });
+
   // ---- the Storybook Parade down Main Street ----
   const parade = await createParade(scene, loader, MODELS);
   world.colliders.push(...parade.blocks());
@@ -1240,6 +1362,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     ),
     ...memories.stops(),
     ...story.stops(),
+    ...finale.stops(),
+    ...snowmen.stops(foundSnowman),
+    { x: FLY_HOME.x, z: FLY_HOME.z, reach: 3, label: '✈️ Fly home to see Anya and Peepaw', go: () => finale.begin(), ready: () => !finale.isOn() && activeBounds === BOUNDS },
     ...friends.list.map((friend) => ({ x: friend.x, z: friend.z, y: friend.y, reach: 3, label: () => friendLabel(friend), go: () => meetFriend(friend), ready: () => time >= (friend.rest || 0) })),
     ...rides.map((ride) => ({ x: ride.gate.x, z: ride.gate.z, y: ride.gate.y || 0, reach: 3, label: `${ride.icon} Ride!`, go: () => (ride.levels ? chooseLevel(ride) : startRide(ride)) })),
     { x: CART_STOP.x, z: CART_STOP.z, reach: 3, label: '🍦 Get a treat!', go: getTreat, ready: () => time >= treatReady },
@@ -1714,12 +1839,18 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         boardEl.classList.toggle('small', near === offStop);
         if (near) boardEl.textContent = typeof near.label === 'function' ? near.label() : near.label;
       }
-      if (near && move.action) near.go();
+      if (near && move.action) {
+        near.go();
+        // What the button says may have changed with the press (a found snowman, a finished job).
+        if (typeof near.label === 'function') boardEl.textContent = near.label();
+      }
     }
     treatPopup.update(dt);
     friends.update(dt, hp.x, hp.z);
     // The parade: it sets off by itself now and then, never in the middle of a ride.
     story.update(dt);
+    finale.update(dt);
+    snowmen.update(dt, time, camera);
     if (world.sets.marker && world.sets.marker.visible) {
       world.sets.marker.rotation.y = time * 2;
       world.sets.marker.position.y = (world.sets.marker.userData.y || 3.4) + Math.sin(time * 2.4) * 0.2;
@@ -1964,6 +2095,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       voices,
       audio,
       travel,
+      snowmen,
+      finale,
       story,
       teleport,
       raptors,

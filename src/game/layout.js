@@ -138,6 +138,7 @@ export const RIDE_PADS = [
   [-41, -120, 20], // Sparkle Mine Train
   [-76, 24, 20], // Jungle River
   [14, 56, 10], // the monorail stop by the gate
+  [-12, 54, 5], // the Fly Home signpost
 ];
 
 // The Jungle River: a loop of water south-west of Adventureland. The points
