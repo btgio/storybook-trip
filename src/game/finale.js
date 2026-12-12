@@ -137,6 +137,7 @@ export function createFinale(game) {
     // Everyone in a row in front of the house, looking at the camera.
     game.teleport(HOME.folks.x, HOME.folks.z + 2.2, 0);
     game.placeFolks(true, 3.9, 1.6); // the grandparents step out to either side, so nobody is hidden
+    game.lineUp(HOME.folks.x, HOME.folks.z + 2.2);
     game.look([HOME.folks.x, 2.1, HOME.folks.z + 10.5], [HOME.folks.x, 1.35, HOME.folks.z + 1]);
     game.say('Say cheese!', 2);
     state.photo = 4.2;
@@ -181,6 +182,7 @@ export function createFinale(game) {
         }
       }
       if (state.photo > 0) {
+        game.lineUp(HOME.folks.x, HOME.folks.z + 2.2); // held in place until the flash has gone off
         const before = state.photo;
         state.photo -= dt;
         // The flash goes off a second and a half in; then the pose holds a moment longer.

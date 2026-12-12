@@ -1174,6 +1174,16 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     banner: (on) => {
       welcome.visible = on;
     },
+    // The four of them side by side for the photo, the girls in front, so nobody hides anybody.
+    lineUp: (x, z) => {
+      const spots = [[-0.6, 1.0], [-1.6, 0], [1.6, 0], [0.6, 1.0]];
+      people.forEach((person, i) => {
+        const [dx, dz] = spots[i % spots.length];
+        person.root.position.set(x + dx, 0, z + dz);
+        person.heading = 0;
+        person.root.rotation.y = 0;
+      });
+    },
     hearts: (x, z) => burst(x, 2, z, 46, { speed: 3.6, size: 0.42, span: 1.4, up: 2.2, color: new THREE.Color('#ff6fa8') }),
     cheer: () => {
       people.forEach((person) => person.cheer());
