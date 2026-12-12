@@ -998,6 +998,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     if (reward) {
       addCoins(reward.coins);
       if (ride.id === 'lagoon') questAdd('captain');
+      if (ride.id === 'ice') questAdd('viking');
+      if (ride.id === 'safari') questAdd('ranger');
       showMedal(ride, reward);
     } else {
       toast(`${ride.icon} ${summary} You earned a stamp!`, 5);
@@ -1742,6 +1744,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       coins.update(time, hp.x, air.y, hp.z, rider.on ? 2.6 : 1.2, (coin) => {
         addCoins(1);
         if (air.y < -0.12) questAdd('sharky'); // caught while wading
+        if (activeBounds === EPCOT.box) questAdd('chef');
+        if (activeBounds === ANIMAL.box) questAdd('professor');
         audio.coin();
         sparkles.emit(coin.x, coin.y, coin.z, { vy: 2.5, color: SPARK_TONES[1], span: 0.5, size: 0.4, drag: 1, gravity: 2 });
       });

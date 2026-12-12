@@ -341,7 +341,15 @@ if (want('friends')) {
   const list = await g(() => window.__game.debug.friends.list.map((f) => ({ id: f.id, name: f.name, x: f.x, y: f.y, z: f.z })));
   console.log('friends loaded:', list.map((f) => f.id).join(', '));
   console.log('friends standing in something:', await g(() => { const d = window.__game.debug; return JSON.stringify(d.friends.list.flatMap((f) => d.world.colliders.filter((o) => o.top === undefined && Math.hypot(f.x - o.x, f.z - o.z) > 0.01 && Math.hypot(f.x - o.x, f.z - o.z) < o.r + 0.5).map((o) => [f.id, 'near', +o.x.toFixed(1), +o.z.toFixed(1), o.r]))); }));
+  let park = 'park';
   for (const f of list) {
+    if (process.env.ONLY_NEW && !['chef', 'viking', 'ranger', 'professor'].includes(f.id)) continue;
+    const here = f.z > 300 ? 'epcot' : f.x < -300 ? 'animal' : 'park';
+    if (here !== park) {
+      await g((to) => window.__game.debug.travel(to), here);
+      await page.waitForTimeout(4000);
+      park = here;
+    }
     await g(([x, y, z]) => { const d = window.__game.debug; d.hero.root.position.set(x + 1.6, y, z + 1.9); Object.assign(d.air, { y, vy: 0, grounded: true }); d.view.yaw = Math.atan2(-1.6, -1.9); }, [f.x, f.y, f.z]);
     await shot([f.x + 3.6, f.y + 2.1, f.z + 5.2], [f.x + 0.4, f.y + 1.2, f.z + 0.4]);
     await snap(`friend-${f.id}`, 3500);

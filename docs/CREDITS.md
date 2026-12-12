@@ -23,3 +23,10 @@
 - **Castle, carousel, outfits, lights**: original arrangements and shapes made for this game.
 
 This is a handmade family gift. It is not made, sponsored or approved by Disney.
+
+- **Four more park friends (`public/models/kit/friends/Chef.glb`, `Viking.glb`, `Ranger.glb`, `Professor.glb`)**:
+  from the Ultimate Animated Character Pack by Quaternius, CC0. The files were taken from a public copy of
+  the pack on GitHub (TheFlameFoundation/MagicWorlds, `worlds/robot-world/glTF_Character`), identified as
+  that pack by its file list; Quaternius's own site could not be reached from where this was built. That
+  copy had painted every character's skin black, so skin and face colours were set again here, and each
+  file keeps only three of its animations.

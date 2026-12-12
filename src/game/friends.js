@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { PIER, SHIP, onShip } from './layout.js';
+import { ANIMAL, EPCOT, PIER, SHIP, onShip, roundLagoon } from './layout.js';
 
 const deck = onShip(1.1, -0.4);
 // `turn` is the way each one faces when nobody is near. `where` is the hint
@@ -14,6 +14,12 @@ export const FRIENDS = [
   { id: 'captain', file: 'Captain', name: 'Captain Rusty', icon: '🦜', x: deck.x, z: deck.z, y: 1.0 * SHIP.scale, turn: Math.PI / 2, height: 2.0, where: 'On the pirate ship', note: 'Fair winds, {name}! You are part of my crew now.' },
   { id: 'sharky', file: 'Sharky', name: 'Sharky', icon: '🦈', x: PIER.from + 6.4, z: PIER.z + 2.2, y: 0, turn: 1.2, height: 2.05, where: 'By the pier at the lake', note: 'Chomp chomp, {name}! Best splash I ever saw.' },
   { id: 'annie', file: 'Annie', name: 'Explorer Annie', icon: '🧭', x: -52.5, z: -10.5, y: 0, turn: 0.9, height: 1.85, where: 'In Adventureland', note: 'Keep exploring, {name}. The best treasure is round the next corner.' },
+  // Epcot: a chef by France and a Viking by Norway (each stands a little to one side of the country's sign).
+  { id: 'chef', file: 'Chef', name: 'Chef Margot', icon: '🥐', x: roundLagoon(270, 38.5).x, z: EPCOT.z + 2.6, y: 0, turn: Math.PI / 2, height: 1.85, where: 'By France in Epcot', note: 'Bon appétit, {name}! You are my favourite taster.' },
+  { id: 'viking', file: 'Viking', name: 'Ingrid the Viking', icon: '🛡️', x: roundLagoon(60, 38.5).x + 1.3, z: roundLagoon(60, 38.5).z + 2.2, y: 0, turn: -1.05, height: 1.95, where: 'By Norway in Epcot', note: 'Skål, {name}! You are as brave as a Viking.' },
+  // Animal Kingdom: a ranger in Africa and a fossil-digger in DinoLand.
+  { id: 'ranger', file: 'Ranger', name: 'Ranger Josie', icon: '🔭', x: ANIMAL.lands.africa.x - 5.5, z: ANIMAL.lands.africa.z + 3, y: 0, turn: 0.97, height: 1.85, where: 'In Africa at Animal Kingdom', note: 'Keep your eyes open, {name}. The animals love you!' },
+  { id: 'professor', file: 'Professor', name: 'Professor Bones', icon: '🦴', x: ANIMAL.lands.dino.x - 3, z: ANIMAL.lands.dino.z - 6, y: 0, turn: -2.04, height: 1.9, where: 'In DinoLand at Animal Kingdom', note: 'Dig, dig, dig, {name}! You are a true explorer.' },
   { id: 'minstrel', file: 'Minstrel', name: 'Max the Minstrel', icon: '🎵', x: -7.6, z: -19.6, y: 0, turn: 2.5, height: 1.9, where: 'On the square by the castle', note: 'A song for {name}: la la la, what a magical day!' },
 ];
 // Each friend has one job for her. `goal` is how many of the thing it takes;
@@ -23,6 +29,10 @@ export const QUESTS = {
   captain: { goal: 1, coins: 25, ask: 'Can you win a medal on my star cannon? It is on the deck beside me.', short: 'Win a medal on the star cannon' },
   sharky: { goal: 8, coins: 20, ask: 'Splash into the lake and catch 8 coins while you wade!', short: 'Catch coins while wading' },
   annie: { goal: 3, coins: 20, ask: 'There are treasure chests hidden round the park. Can you open 3?', short: 'Open treasure chests' },
+  chef: { goal: 12, coins: 25, ask: 'Could you gather 12 coins from round the lagoon? I need them for my recipe!', short: 'Collect coins in Epcot' },
+  viking: { goal: 1, coins: 25, ask: 'Sail the ice boats, out past my hall, and win a medal!', short: 'Win a medal on the ice boats' },
+  ranger: { goal: 1, coins: 25, ask: 'Take the safari truck and win a medal. Photograph everyone you can!', short: 'Win a medal on the safari' },
+  professor: { goal: 10, coins: 25, ask: "Collect 10 coins in Animal Kingdom. Some are under my dinosaur's ribs!", short: 'Collect coins in Animal Kingdom' },
   minstrel: { goal: 10, coins: 20, ask: 'Catch 10 stars from the parade on Main Street. (The prize shop can start one.)', short: 'Catch stars at the parade' },
 };
 
@@ -82,6 +92,7 @@ export async function createFriends(scene, loader, base, solid) {
         const dx = hx - friend.x;
         const dz = hz - friend.z;
         const gap = Math.hypot(dx, dz);
+        friend.root.visible = gap < 90; // not drawn from another park
         const near = gap < 11;
         // Turn to face her when she is near; back to the usual pose otherwise.
         const want = near ? Math.atan2(dx, dz) : friend.turn;
