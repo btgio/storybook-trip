@@ -139,6 +139,7 @@ export const RIDE_PADS = [
   [-76, 24, 20], // Jungle River
   [14, 56, 10], // the monorail stop by the gate
   [-12, 54, 5], // the Fly Home signpost
+  [78, -70, 20], // Galaxy Coaster
 ];
 
 // The Jungle River: a loop of water south-west of Adventureland. The points
@@ -199,7 +200,6 @@ export const ARCHES = [
 export const COMING_SOON = [
   ['Honey Pot Ride', -14, -111],
   ['Friendly Ghost Manor', -49, -60],
-  ['Galaxy Coaster', 63, -29],
 ];
 
 // Epcot: a second park, far to the south of the Magic Kingdom, beyond the

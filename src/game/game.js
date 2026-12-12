@@ -35,6 +35,7 @@ import { createSafari } from './rides/safari.js';
 import { createTeacups } from './rides/teacups.js';
 import { nameArch, starGeometry } from './shapes.js';
 import { createFinale } from './finale.js';
+import { createGalaxy } from './rides/galaxy.js';
 import { createSnowmen } from './snowmen.js';
 import { createShop } from './shop.js';
 import { styleScene, styleUniforms } from './style.js';
@@ -374,7 +375,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     muteEl.textContent = audio.isMuted() ? '\u{1F507}' : '\u{1F50A}';
   };
   // ---- rides ----
-  const rides = [createCarousel({ scene, world }), createFlyers({ scene, world }), createTeacups({ scene, world }), createKiddie({ scene, world }), createLagoon({ scene, world }), createMine({ scene, world }), createJungle({ scene, world, loader, models: MODELS }), createGlider({ scene }), createIce({ scene, world }), createSafari({ scene, world, say: (words, seconds) => toast(words, seconds) }), createGlowWing({ scene })];
+  const rides = [createCarousel({ scene, world }), createFlyers({ scene, world }), createTeacups({ scene, world }), createKiddie({ scene, world }), createLagoon({ scene, world }), createMine({ scene, world }), createJungle({ scene, world, loader, models: MODELS }), createGlider({ scene }), createIce({ scene, world }), createSafari({ scene, world, say: (words, seconds) => toast(words, seconds) }), createGlowWing({ scene }), createGalaxy({ scene, world })];
   const stamps = JSON.parse(localStorage.getItem('omft.rides') || '{}');
   const ridesEl = hud.querySelector('.rides');
   const boardEl = hud.querySelector('.board');
@@ -1151,6 +1152,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     ice: 'We sailed past snowmen at the ice palace!',
     safari: 'Look at the giraffe we saw on safari!',
     glowwing: 'We rode a giant glowing moth at night!',
+    galaxy: 'We zoomed through the stars on a rocket!',
   };
   const finale = createFinale({
     ui,

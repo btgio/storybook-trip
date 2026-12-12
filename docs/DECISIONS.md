@@ -244,3 +244,7 @@ The grown-ups' panel has Quiet / Medium / Loud (saved as `omft.volume`, included
 ## D-045 Friends in Epcot and Animal Kingdom
 
 Four more friends, each with an autograph page and one job: Chef Margot by France (collect 12 coins in Epcot), Ingrid the Viking by Norway (win a medal on the ice boats), Ranger Josie in Africa (win a medal on the safari) and Professor Bones in DinoLand (collect 10 coins in Animal Kingdom). The autograph book now has ten pages. Friends are not drawn from more than 90 m away. Their models come from a second Quaternius pack; see CREDITS for where the files were taken from and what was changed.
+
+## D-046 Galaxy Coaster
+
+The twelfth ride, in Tomorrowland (`rides/galaxy.js`): rocket cars on a glowing track round a little cosmos of planets and soft pink asteroids. It always runs at night. Lean to scoop cosmic gems; tap the wand inside a star-gate (a tall ring over the track) to light it for two points and a burst of speed. Three levels with medals. Simpler than the brief: one track, not three to switch between, and nothing to bump into. The file began as a copy of the Sparkle Mine Train (same warning as D-042). It sits north-east of Tomorrowland, kept east of x = 63 because the Spinning Teacups are just to the west; its far side runs outside the walking bounds.
