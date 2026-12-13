@@ -27,6 +27,7 @@ import { createFlyers } from './rides/flyers.js';
 import { createKiddie } from './rides/kiddie.js';
 import { createGlider } from './rides/glider.js';
 import { createGlowWing } from './rides/glowwing.js';
+import { createHoney } from './rides/honey.js';
 import { createIce } from './rides/ice.js';
 import { createJungle } from './rides/jungle.js';
 import { createLagoon } from './rides/lagoon.js';
@@ -375,7 +376,17 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     muteEl.textContent = audio.isMuted() ? '\u{1F507}' : '\u{1F50A}';
   };
   // ---- rides ----
-  const rides = [createCarousel({ scene, world }), createFlyers({ scene, world }), createTeacups({ scene, world }), createKiddie({ scene, world }), createLagoon({ scene, world }), createMine({ scene, world }), createJungle({ scene, world, loader, models: MODELS }), createGlider({ scene }), createIce({ scene, world }), createSafari({ scene, world, say: (words, seconds) => toast(words, seconds) }), createGlowWing({ scene }), createGalaxy({ scene, world })];
+  // Everything a ride builds goes into a group for its park, so that only the park she is in
+  // is drawn and kept moving. (A ride only ever calls scene.add.)
+  const parkGroups = { park: new THREE.Group(), epcot: new THREE.Group(), animal: new THREE.Group() };
+  const into = {};
+  for (const [name, group] of Object.entries(parkGroups)) {
+    scene.add(group);
+    into[name] = { add: (...objects) => group.add(...objects) };
+  }
+  const rides = [createCarousel({ scene: into.park, world }), createFlyers({ scene: into.park, world }), createTeacups({ scene: into.park, world }), createKiddie({ scene: into.park, world }), createLagoon({ scene: into.park, world }), createMine({ scene: into.park, world }), createJungle({ scene: into.park, world, loader, models: MODELS }), createGlider({ scene: into.epcot }), createIce({ scene: into.epcot, world }), createSafari({ scene: into.animal, world, say: (words, seconds) => toast(words, seconds) }), createGlowWing({ scene: into.animal }), createGalaxy({ scene: into.park, world }), createHoney({ scene: into.park, world })];
+  const RIDE_PARK = new Map();
+  rides.forEach((ride) => RIDE_PARK.set(ride, { glider: 'epcot', ice: 'epcot', safari: 'animal', glowwing: 'animal' }[ride.id] || 'park'));
   const stamps = JSON.parse(localStorage.getItem('omft.rides') || '{}');
   const ridesEl = hud.querySelector('.rides');
   const boardEl = hud.querySelector('.board');
@@ -1153,6 +1164,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     safari: 'Look at the giraffe we saw on safari!',
     glowwing: 'We rode a giant glowing moth at night!',
     galaxy: 'We zoomed through the stars on a rocket!',
+    honey: 'We bounced along in a giant honey pot!',
   };
   const finale = createFinale({
     ui,
@@ -1824,7 +1836,10 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     }
 
     // Rides: a board button near a gate, and the ride itself.
-    for (const ride of rides) ride.idle(time, riding.ride === ride, dt, rideContext);
+    // Which park is she in? Only that one's rides are drawn and kept moving (none at the house or the hotel).
+    const parkNow = activeBounds === BOUNDS ? 'park' : activeBounds === EPCOT.box ? 'epcot' : activeBounds === ANIMAL.box ? 'animal' : '';
+    for (const [name, group] of Object.entries(parkGroups)) group.visible = name === parkNow;
+    for (const ride of rides) if (RIDE_PARK.get(ride) === parkNow) ride.idle(time, riding.ride === ride, dt, rideContext);
     if (riding.ride) {
       const ride = riding.ride;
       const t = time - riding.since;
@@ -2110,6 +2125,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       questAdd,
       voices,
       audio,
+      scene,
       travel,
       snowmen,
       finale,

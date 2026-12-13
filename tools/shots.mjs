@@ -36,7 +36,7 @@ const page = await browser.newPage({ viewport: { width: 1194, height: 834 } });
 // Pictures are taken at full quality: this slow software renderer would otherwise trip the automatic lighter setting.
 await page.addInitScript(() => { if (!localStorage.getItem('omft.quality')) localStorage.setItem('omft.quality', 'full'); });
 // OPEN_ALL=1 starts with every level of the two newest rides open, to test one level alone (ONLY_LEVEL=3).
-if (process.env.OPEN_ALL) await page.addInitScript(() => { for (const key of ['omft.mine', 'omft.jungle', 'omft.glider', 'omft.ice', 'omft.safari', 'omft.glowwing', 'omft.galaxy']) if (!localStorage.getItem(key)) localStorage.setItem(key, '{"open":3,"best":[1,1,0],"bonus":false}'); });
+if (process.env.OPEN_ALL) await page.addInitScript(() => { for (const key of ['omft.mine', 'omft.jungle', 'omft.glider', 'omft.ice', 'omft.safari', 'omft.glowwing', 'omft.galaxy', 'omft.honey']) if (!localStorage.getItem(key)) localStorage.setItem(key, '{"open":3,"best":[1,1,0],"bonus":false}'); });
 const problems = [];
 page.on('console', (m) => { if (m.type() === 'error' && !/404|MIME/.test(m.text())) problems.push(m.text()); });
 page.on('response', (r) => { if (r.status() === 404 && /vendor/.test(r.url())) console.log('vendor 404:', r.url()); });
@@ -700,6 +700,7 @@ for (const [index, name, key, views] of [
   [9, 'safari', 'omft.safari', [[[-452, 16, 108], [-488, 0, 74]], [[-466, 3.4, 98], [-478, 1.2, 86]]]],
   [10, 'glowwing', 'omft.glowwing', [[[-452, 8, 150], [-476, 2, 162]], [[-396, 9, 142], [-380, 2, 160]]]],
   [11, 'galaxy', 'omft.galaxy', [[[78, 42, -40], [78, 0, -70]], [[54, 4, -57], [68, 2, -64]]]],
+  [12, 'honey', 'omft.honey', [[[27, 34, -92], [27, 0, -62]], [[27, 4.5, -88], [26, 2, -76]]]],
 ]) {
   if (!want(name)) continue;
   const g = (fn, arg) => page.evaluate(fn, arg);
@@ -890,6 +891,62 @@ if (want('flyhome')) {
   await page.click('.board', { force: true });
   await page.waitForTimeout(3000);
   console.log('9. back at:', await where(), '| toast:', await g(() => document.querySelector('.toast').textContent), '| finale on:', await g(() => window.__game.debug.finale.isOn()));
+}
+if (want('drawcount')) {
+  // What is in the scene, by top-level thing: how many separate meshes each brings (a rough guide to draw calls).
+  const rows = await page.evaluate((deep) => {
+    const scene = window.__game.debug.scene;
+    const out = [];
+    const walk = (object, tally) => {
+      if (!object.visible) return;
+      if (object.isMesh || object.isPoints || object.isSprite || object.isLine) {
+        const n = Array.isArray(object.material) ? object.material.length : 1;
+        tally.meshes += n;
+        if (object.castShadow) tally.shadow += n;
+        if (object.isSkinnedMesh) tally.skinned += n;
+        if (object.isInstancedMesh) tally.instanced += 1;
+        if (object.frustumCulled === false) tally.always += n;
+      }
+      for (const child of object.children) walk(child, tally);
+    };
+    const describe = (object) => {
+      let first = null;
+      object.traverse((o) => { if (!first && (o.isMesh || o.isPoints)) first = o; });
+      const p = first ? first.getWorldPosition(first.position.clone()) : object.position;
+      return `${object.type}${object.name ? ` "${object.name}"` : ''} near ${p.x.toFixed(0)},${p.z.toFixed(0)}`;
+    };
+    // The three park groups hold every ride: list their children one by one.
+    const tops = [];
+    for (const child of scene.children) {
+      const isParkGroup = child.type === 'Group' && child.children.length > 20 && !child.name;
+      if (isParkGroup && deep) tops.push(...child.children);
+      else tops.push(child);
+    }
+    for (const child of tops) {
+      const tally = { meshes: 0, shadow: 0, skinned: 0, instanced: 0, always: 0 };
+      walk(child, tally);
+      if (tally.meshes) out.push({ what: describe(child), ...tally });
+    }
+    out.sort((a, b) => b.meshes - a.meshes);
+    const total = out.reduce((n, row) => n + row.meshes, 0);
+    return [`top-level things: ${out.length}, meshes in all: ${total}`, ...out.slice(0, 28).map((row) => `${String(row.meshes).padStart(4)} meshes (${row.shadow} cast shadows, ${row.skinned} skinned, ${row.always} never culled)  ${row.what}`)];
+  }, Boolean(process.env.DEEP));
+  console.log(rows.join('\n'));
+  console.log('the thing near -5,25:', await page.evaluate(() => {
+    const scene = window.__game.debug.scene;
+    for (const child of scene.children) {
+      let first = null;
+      child.traverse((o) => { if (!first && o.isMesh) first = o; });
+      if (!first || child.children.length < 2) continue;
+      const p = first.getWorldPosition(first.position.clone());
+      if (Math.abs(p.x + 5) < 2.5 && Math.abs(p.z - 25) < 2.5) {
+        const parts = [];
+        child.traverse((o) => { if (o.isMesh) parts.push(`${o.geometry.type}${o.name ? `:${o.name}` : ''}/${o.material.type}${o.material.map ? '+map' : ''}`); });
+        return `${child.children.length} children, userData keys: ${Object.keys(child.userData).join(',')} | ${parts.join(' ')}`;
+      }
+    }
+    return 'not found';
+  }));
 }
 if (want('volume')) {
   // The volume setting in the grown-ups' panel: picks, saves, and survives a reload.

@@ -643,14 +643,16 @@ export async function buildWorld(scene, loader, base = './models') {
   const balloonGeo = new THREE.SphereGeometry(0.36, 18, 14);
   const balloonBunch = (x, z) => {
     const bunch = new THREE.Group();
+    const strings = []; // all four strings are drawn as one object
     [[0, 3.5, 0], [-0.4, 3.05, 0.1], [0.42, 3.15, -0.1], [0.05, 2.8, 0.38]].forEach(([bx, by, bz], i) => {
       const balloon = new THREE.Mesh(balloonGeo, balloonMats[i]);
       balloon.scale.y = 1.18;
       balloon.position.set(bx, by, bz);
       balloon.castShadow = true;
-      const string = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(bx, by - 0.42, bz), new THREE.Vector3(0, 1.1, 0)]), cord);
-      bunch.add(balloon, string);
+      strings.push(new THREE.Vector3(bx, by - 0.42, bz), new THREE.Vector3(0, 1.1, 0));
+      bunch.add(balloon);
     });
+    bunch.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(strings), cord));
     bunch.position.set(x, 0, z);
     scene.add(bunch);
     animated.balloons.push(bunch);

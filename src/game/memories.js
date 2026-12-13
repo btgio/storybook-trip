@@ -4,6 +4,7 @@
 // only for photos that exist, so the park is never dotted with empty frames.
 
 import * as THREE from 'three';
+import { mergeInside } from './bake.js';
 import { memoryStore, shrinkPhoto } from './faces.js';
 import { alongPath } from './layout.js';
 
@@ -32,10 +33,13 @@ function makeEasel() {
   const holder = new THREE.Group();
   holder.add(frame, photo);
   holder.rotation.x = -0.12;
-  group.add(back, shelf, holder);
+  group.add(back, shelf);
   group.traverse((o) => {
-    if (o.isMesh && o !== photo) o.castShadow = true;
+    if (o.isMesh) o.castShadow = true;
   });
+  mergeInside(group); // the wooden stand is drawn as one object
+  frame.castShadow = true;
+  group.add(holder);
   group.userData = { frame, photo, holder };
   return group;
 }

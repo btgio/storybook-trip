@@ -10,8 +10,35 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 const normalMatrix = new THREE.Matrix3();
 const v = new THREE.Vector3();
 
-// A copy of a mesh's geometry with only position, normal and uv, moved by `matrix`.
-function plainCopy(geometry, matrix) {
+// Plain painted things (one flat colour, nothing see-through or glowing) do not each need
+// a material of their own: their colour is written into the mesh itself and they all share
+// one of these two materials, so any number of colours is still one thing to draw.
+const shared = {
+  smooth: new THREE.MeshLambertMaterial({ vertexColors: true }),
+  flat: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+};
+const isPlain = (m) =>
+  m.isMeshLambertMaterial &&
+  !m.map &&
+  !m.emissiveMap &&
+  !m.alphaMap &&
+  !m.transparent &&
+  m.opacity === 1 &&
+  !m.alphaTest &&
+  m.side === THREE.FrontSide &&
+  !m.vertexColors &&
+  !m.userData.sway &&
+  !m.userData.keep &&
+  (m.emissiveIntensity === 0 || m.emissive.getHex() === 0);
+// What a mesh is grouped under, and the colour to write into it (null: it keeps its own material).
+function folded(material, fold) {
+  if (!fold || !isPlain(material)) return { key: material.uuid, material, color: null };
+  const kind = material.flatShading ? 'flat' : 'smooth';
+  return { key: kind, material: shared[kind], color: material.color };
+}
+
+// A copy of a mesh's geometry with only position, normal and uv (and its colour, if given), moved by `matrix`.
+function plainCopy(geometry, matrix, color = null) {
   const source = geometry.index ? geometry : geometry;
   const pos = source.attributes.position;
   const nor = source.attributes.normal;
@@ -41,6 +68,15 @@ function plainCopy(geometry, matrix) {
   out.setAttribute('position', new THREE.BufferAttribute(position, 3));
   out.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
   out.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  if (color) {
+    const colors = new Float32Array(count * 3);
+    for (let i = 0; i < count; i += 1) {
+      colors[i * 3] = color.r;
+      colors[i * 3 + 1] = color.g;
+      colors[i * 3 + 2] = color.b;
+    }
+    out.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  }
   // Always indexed, so everything can be merged together.
   const index = [];
   if (source.index) for (let i = 0; i < source.index.count; i += 1) index.push(source.index.getX(i));
@@ -82,9 +118,10 @@ export function createBatch(cell = 80) {
         object.traverse((o) => {
           if (!mergeable(o)) return;
           const e = o.matrixWorld.elements;
-          const key = `${o.material.uuid}|${o.castShadow}|${o.receiveShadow}|${Math.floor(e[12] / cell)}|${Math.floor(e[14] / cell)}`;
-          if (!groups.has(key)) groups.set(key, { material: o.material, cast: o.castShadow, receive: o.receiveShadow, parts: [] });
-          groups.get(key).parts.push(plainCopy(o.geometry, o.matrixWorld));
+          const as = folded(o.material, true);
+          const key = `${as.key}|${o.castShadow}|${o.receiveShadow}|${Math.floor(e[12] / cell)}|${Math.floor(e[14] / cell)}`;
+          if (!groups.has(key)) groups.set(key, { material: as.material, cast: o.castShadow, receive: o.receiveShadow, parts: [] });
+          groups.get(key).parts.push(plainCopy(o.geometry, o.matrixWorld, as.color));
           taken.push(o);
           before += 1;
         });
@@ -101,7 +138,9 @@ export function createBatch(cell = 80) {
 // Merges the meshes inside one moving thing (a carousel horse, an elephant)
 // into one mesh per material, so it still moves as a whole. Objects listed in
 // `keep` (and anything inside them) are left alone so they can move on their own.
-export function mergeInside(root, keep = []) {
+// With `fold`, plain painted parts of any colour become one mesh (do not use it for
+// something whose materials are repainted later, like the coaster's golden train).
+export function mergeInside(root, keep = [], fold = false) {
   root.updateWorldMatrix(true, true);
   const inverse = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const local = new THREE.Matrix4();
@@ -113,9 +152,10 @@ export function mergeInside(root, keep = []) {
   };
   root.traverse((o) => {
     if (!mergeable(o) || kept(o)) return;
-    const key = `${o.material.uuid}|${o.castShadow}|${o.receiveShadow}`;
-    if (!groups.has(key)) groups.set(key, { material: o.material, cast: o.castShadow, receive: o.receiveShadow, parts: [] });
-    groups.get(key).parts.push(plainCopy(o.geometry, local.multiplyMatrices(inverse, o.matrixWorld)));
+    const as = folded(o.material, fold);
+    const key = `${as.key}|${o.castShadow}|${o.receiveShadow}`;
+    if (!groups.has(key)) groups.set(key, { material: as.material, cast: o.castShadow, receive: o.receiveShadow, parts: [] });
+    groups.get(key).parts.push(plainCopy(o.geometry, local.multiplyMatrices(inverse, o.matrixWorld), as.color));
     taken.push(o);
   });
   for (const o of taken) o.removeFromParent();

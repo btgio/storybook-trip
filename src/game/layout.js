@@ -140,6 +140,7 @@ export const RIDE_PADS = [
   [14, 56, 10], // the monorail stop by the gate
   [-12, 54, 5], // the Fly Home signpost
   [78, -70, 20], // Galaxy Coaster
+  [27, -62, 17], // Bouncing Honey Pot Ride
 ];
 
 // The Jungle River: a loop of water south-west of Adventureland. The points
@@ -198,7 +199,6 @@ export const ARCHES = [
 // park. Each gets an "Opening soon" signpost, and is removed from this list
 // when it opens.
 export const COMING_SOON = [
-  ['Honey Pot Ride', -14, -111],
   ['Friendly Ghost Manor', -49, -60],
 ];
 
