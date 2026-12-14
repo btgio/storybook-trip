@@ -703,6 +703,7 @@ export async function buildWorld(scene, loader, base = './models') {
     // The ground kept clear for the small world's front. (The tree is still counted, and its
     // random numbers still drawn, so every other tree stays exactly where it was.)
     if (x > 34 && x < 54 && z > -108 && z < -86) continue;
+    if (x > 3 && x < 23 && z > -136 && z < -119) continue; // ...and for Peter Pan's Flight
     await put('hex', kind, x, z, scale, turn, 0, { skin: await swaySkin('hex', 'tree_single_A') });
     solid(x, z, 0.5);
   }
