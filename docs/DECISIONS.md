@@ -359,3 +359,7 @@ Build 65, `rides/flume.js` (the small world's shape). A wooden mill with a turni
 ## D-068 Friends on the ride map
 
 Build 66. The ride map has a fourth tab, "✍️ Friends": everyone who signs the autograph book (fifteen), with a tick for those who have. Tapping one takes the family to stand in front of them, by monorail if needed (Captain Rusty is up on his ship, so the trip goes to the pier beside Sharky). `goSomewhere(park, stand, hello)` in `game.js` now does the travelling for both tabs. Check: `tools/shots.mjs friendmap`.
+
+## D-069 DINOSAUR, a jeep ride for the T-Rex fan
+
+Build 67, `rides/dinosaur.js` (the small world's shape, by way of the pirates ride). A warm amber museum front with a big three-toed footprint at DinoLand's east side (-360, 170; Animal Kingdom's outer trees keep clear of it). Inside, behind the soft fade, a jungle-green jeep follows a dirt trail through a night jungle of tall trees and glowing ferns past gentle, brightly painted dinosaurs (the same public-domain kit models as the Jungle River: a parasaurolophus, two triceratops, a stegosaurus, little raptors) and, at the end, a big friendly T-Rex who jumps and roars hello. Never scary: bright colours, nothing chases anyone. Tap the wand as you pass each dinosaur to take its photo (a flash and a click: 2 points); lean for glowing amber (1). The real ride's name as plain text. Levels: Dino Trail, Photo Safari, T-Rex Night. Saved under `omft.dinosaur`. Checks: no input, bronze; perfect play, gold.

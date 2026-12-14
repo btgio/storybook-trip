@@ -47,6 +47,7 @@ import { createPanFlight } from './rides/peterpan.js';
 import { createPirates } from './rides/pirates.js';
 import { createSpaceRanger } from './rides/spaceranger.js';
 import { createFlume } from './rides/flume.js';
+import { createDinosaur } from './rides/dinosaur.js';
 import { createSnowmen } from './snowmen.js';
 import { createSteamboat } from './steamboat.js';
 import { createShop } from './shop.js';
@@ -435,11 +436,11 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     scene.add(group);
     into[name] = { add: (...objects) => group.add(...objects) };
   }
-  const rides = [createCarousel({ scene: into.park, world }), createFlyers({ scene: into.park, world }), createTeacups({ scene: into.park, world }), createKiddie({ scene: into.park, world }), createLagoon({ scene: into.park, world }), createMine({ scene: into.park, world }), createJungle({ scene: into.park, world, loader, models: MODELS }), createGlider({ scene: into.epcot }), createIce({ scene: into.epcot, world }), createSafari({ scene: into.animal, world, say: (words, seconds) => toast(words, seconds) }), createGlowWing({ scene: into.animal }), createGalaxy({ scene: into.park, world }), createHoney({ scene: into.park, world }), createCosmic({ scene: into.epcot, world }), createGhostManor({ scene: into.park, world }), createKitchen({ scene: into.epcot, world }), createSpaceship({ scene: into.epcot, world, say: (words, seconds) => toast(words, seconds) }), createEverest({ scene: into.animal, world }), createSmallWorld({ scene: into.park, world }), createPanFlight({ scene: into.park, world }), createPirates({ scene: into.park, world }), createSpaceRanger({ scene: into.park, world }), createFlume({ scene: into.park, world })];
+  const rides = [createCarousel({ scene: into.park, world }), createFlyers({ scene: into.park, world }), createTeacups({ scene: into.park, world }), createKiddie({ scene: into.park, world }), createLagoon({ scene: into.park, world }), createMine({ scene: into.park, world }), createJungle({ scene: into.park, world, loader, models: MODELS }), createGlider({ scene: into.epcot }), createIce({ scene: into.epcot, world }), createSafari({ scene: into.animal, world, say: (words, seconds) => toast(words, seconds) }), createGlowWing({ scene: into.animal }), createGalaxy({ scene: into.park, world }), createHoney({ scene: into.park, world }), createCosmic({ scene: into.epcot, world }), createGhostManor({ scene: into.park, world }), createKitchen({ scene: into.epcot, world }), createSpaceship({ scene: into.epcot, world, say: (words, seconds) => toast(words, seconds) }), createEverest({ scene: into.animal, world }), createSmallWorld({ scene: into.park, world }), createPanFlight({ scene: into.park, world }), createPirates({ scene: into.park, world }), createSpaceRanger({ scene: into.park, world }), createFlume({ scene: into.park, world }), createDinosaur({ scene: into.animal, world, loader, models: MODELS })];
   // Epcot's lagoon show (a globe, fountains and fireworks at night).
   const lagoonShow = createLagoonShow({ scene: into.epcot, sparkles });
   const RIDE_PARK = new Map();
-  rides.forEach((ride) => RIDE_PARK.set(ride, { glider: 'epcot', ice: 'epcot', cosmic: 'epcot', kitchen: 'epcot', spaceship: 'epcot', safari: 'animal', glowwing: 'animal', everest: 'animal' }[ride.id] || 'park'));
+  rides.forEach((ride) => RIDE_PARK.set(ride, { glider: 'epcot', ice: 'epcot', cosmic: 'epcot', kitchen: 'epcot', spaceship: 'epcot', safari: 'animal', glowwing: 'animal', everest: 'animal', dinosaur: 'animal' }[ride.id] || 'park'));
   const stamps = JSON.parse(localStorage.getItem('omft.rides') || '{}');
   const ridesEl = hud.querySelector('.rides');
   const boardEl = hud.querySelector('.board');
@@ -1296,6 +1297,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     pirates: 'We sailed past singing pirates, a dog with the keys, and a cave full of treasure!',
     ranger: 'We zapped glowing star targets in a spinning space car!',
     flume: 'We floated past singing frogs, then SPLASH down the big drop!',
+    dinosaur: 'We took photos of real dinosaurs, and a big T-Rex roared hello!',
   };
   const finale = createFinale({
     ui,

@@ -8,6 +8,7 @@
 
 import * as THREE from 'three';
 import { EVEREST } from './rides/everest.js';
+import { DINO_RIDE } from './rides/dinosaur.js';
 import { monorailStop } from './epcot.js';
 import { ANIMAL, MONORAIL, SAFARI } from './layout.js';
 import { nameArch } from './shapes.js';
@@ -264,6 +265,7 @@ export async function buildAnimal(tools) {
     if (Math.abs(x - ANIMAL.plaza.x) < 22 && z > ANIMAL.plaza.z + 4) return false; // the way in and the stop
     for (const land of Object.values(ANIMAL.lands)) if (Math.hypot(x - land.x, z - land.z) < land.r + 22) return false;
     if (Math.hypot(x - EVEREST.x, z - EVEREST.z) < 30) return false; // the mountain coaster
+    if (Math.hypot(x - DINO_RIDE.x, z - DINO_RIDE.z) < 14) return false; // the DINOSAUR ride's front
     return true;
   };
   for (let i = 0; i < 90; i += 1) {
