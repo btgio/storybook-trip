@@ -1200,7 +1200,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     }
     if (autograph(id)) return;
     people.forEach((person) => person.cheer());
-    toast(id === 'pooh' ? `🍯 "${POOH_LINES[Math.floor(Math.random() * POOH_LINES.length)]}"` : '🎵 Steamboat Mickey whistles a happy tune!', 4);
+    toast(id === 'pooh' ? `🍯 "${POOH_LINES[Math.floor(Math.random() * POOH_LINES.length)]}"` : '🎵 Steamboat Mickey and Minnie whistle a happy tune!', 4);
   }
 
   // ---- Find Cousin Snowman: eight hiding places across the three parks ----
@@ -1493,7 +1493,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     ...finale.stops(),
     ...snowmen.stops(foundSnowman),
     { x: honeyRide.pooh.x, z: honeyRide.pooh.z, reach: 2.6, label: () => (book.has('pooh') ? '🍯 Hug Winnie-the-Pooh' : '✍️ Meet Winnie-the-Pooh'), go: () => meetStoryFriend('pooh') },
-    { x: steamboat.stop.x, z: steamboat.stop.z, reach: 3.2, label: () => (book.has('mickey') ? '🎵 Wave to Steamboat Mickey' : '✍️ Meet Steamboat Mickey'), go: () => meetStoryFriend('mickey') },
+    { x: steamboat.stop.x, z: steamboat.stop.z, reach: 3.2, label: () => (!book.has('mickey') ? '✍️ Meet Steamboat Mickey' : !book.has('minnie') ? '✍️ Meet Steamboat Minnie' : '🎵 Wave to Mickey and Minnie'), go: () => meetStoryFriend(book.has('mickey') && !book.has('minnie') ? 'minnie' : 'mickey') },
     { x: FLY_HOME.x, z: FLY_HOME.z, reach: 3, label: '✈️ Fly home to see Anya and Peepaw', go: () => finale.begin(), ready: () => !finale.isOn() && activeBounds === BOUNDS },
     ...friends.list.map((friend) => ({ x: friend.x, z: friend.z, y: friend.y, reach: 3, label: () => friendLabel(friend), go: () => meetFriend(friend), ready: () => time >= (friend.rest || 0) })),
     ...rides.map((ride) => ({ x: ride.gate.x, z: ride.gate.z, y: ride.gate.y || 0, reach: 3, label: `${ride.icon} Ride!`, go: () => (ride.levels ? chooseLevel(ride) : startRide(ride)) })),

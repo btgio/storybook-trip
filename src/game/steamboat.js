@@ -83,6 +83,59 @@ function makeMickey() {
   return mouse;
 }
 
+// Minnie, also as she was in 1928: black and white, a pale face, a long nose,
+// small black eyes with lashes, a little hat with a flower, a short frilly
+// skirt with pantaloons underneath, plain black hands and plain shoes.
+function makeMinnie() {
+  const mouse = new THREE.Group();
+  const body = new THREE.Group();
+  ballOf(body, BLACK, 0.44, 0.5, 0.38, 0, 0.7, 0); // body
+  const skirt = part(body, new THREE.CylinderGeometry(0.16, 0.36, 0.32, 14), WHITE, 0, 0.5, 0); // a short frilly skirt
+  skirt.scale.z = 0.9;
+  part(body, new THREE.TorusGeometry(0.35, 0.04, 6, 16), GREY, 0, 0.35, 0).rotation.x = Math.PI / 2; // its frill
+  for (const side of [-1, 1]) {
+    part(body, new THREE.CylinderGeometry(0.06, 0.05, 0.12, 8), WHITE, side * 0.11, 0.3, 0); // pantaloons
+    const leg = part(body, new THREE.CylinderGeometry(0.033, 0.033, 0.28, 6), BLACK, side * 0.11, 0.14, 0);
+    leg.rotation.z = side * 0.06;
+    ballOf(body, GREY, 0.14, 0.09, 0.22, side * 0.12, 0.03, 0.05); // plain shoes
+  }
+  const left = part(body, new THREE.CylinderGeometry(0.028, 0.028, 0.38, 6), BLACK, -0.24, 0.72, 0.05);
+  left.rotation.z = -0.5;
+  ballOf(body, BLACK, 0.09, 0.09, 0.09, -0.36, 0.56, 0.06);
+  const tail = part(body, new THREE.CylinderGeometry(0.014, 0.018, 0.6, 5), BLACK, 0, 0.5, -0.36);
+  tail.rotation.x = -1.1;
+  mouse.add(mergeInside(body, [], true));
+
+  const head = new THREE.Group();
+  head.position.y = 1.06;
+  ballOf(head, BLACK, 0.42, 0.4, 0.4, 0, 0, 0);
+  ballOf(head, PALE, 0.31, 0.27, 0.18, 0, -0.04, 0.15);
+  const snout = ballOf(head, PALE, 0.18, 0.15, 0.32, 0, -0.06, 0.29);
+  snout.rotation.x = 0.2;
+  ballOf(head, BLACK, 0.09, 0.07, 0.07, 0, -0.04, 0.45);
+  for (const side of [-1, 1]) {
+    ballOf(head, BLACK, 0.055, 0.11, 0.04, side * 0.065, 0.06, 0.23);
+    const lash = part(head, new THREE.BoxGeometry(0.07, 0.012, 0.012), BLACK, side * 0.1, 0.13, 0.22); // eyelashes
+    lash.rotation.z = side * 0.5;
+    const ear = part(head, new THREE.CylinderGeometry(0.155, 0.155, 0.04, 20), BLACK, side * 0.2, 0.22, -0.02);
+    ear.rotation.x = Math.PI / 2;
+  }
+  // A little hat with a flower standing up on top.
+  part(head, new THREE.CylinderGeometry(0.13, 0.15, 0.1, 12), GREY, 0, 0.22, 0.04);
+  part(head, new THREE.CylinderGeometry(0.012, 0.012, 0.22, 5), BLACK, 0, 0.36, 0.04);
+  ballOf(head, WHITE, 0.1, 0.07, 0.1, 0, 0.48, 0.04);
+  const face = mergeInside(head, [], true);
+  mouse.add(face);
+  const limb = new THREE.Group();
+  part(limb, new THREE.CylinderGeometry(0.028, 0.028, 0.38, 6), BLACK, 0, 0.18, 0);
+  ballOf(limb, BLACK, 0.09, 0.09, 0.09, 0, 0.39, 0);
+  const arm = mergeInside(limb, [], true);
+  arm.position.set(0.23, 0.82, 0.02);
+  mouse.add(arm);
+  mouse.userData = { head: face, arm };
+  return mouse;
+}
+
 export function createSteamboat({ scene, colliders }) {
   // Moored bow-in to the north-east shore, clear of the pier and the star cannon's line of fire.
   const out = new THREE.Vector2(11, -12.2).normalize();
@@ -148,6 +201,11 @@ export function createSteamboat({ scene, colliders }) {
   const mickey = makeMickey();
   mickey.position.set(0, 1.95, 0.45);
   boat.add(mickey);
+  // Minnie waves from the bow, on the main deck.
+  const minnie = makeMinnie();
+  minnie.position.set(0.35, 0.74, 1.75);
+  minnie.rotation.y = 0.3;
+  boat.add(minnie);
 
   // ---- smoke from the stacks ----
   const PUFFS = 12;
@@ -198,6 +256,10 @@ export function createSteamboat({ scene, colliders }) {
       head.rotation.y = happy ? 0.35 : Math.sin(time * 0.4) * 0.2;
       mickey.rotation.y = happy ? Math.sin(time * 3) * 0.12 : 0;
       arm.rotation.set(happy ? 0 : 1.9, 0, happy ? -0.4 + Math.sin(time * 12) * 0.4 : 0); // waving, or a hand on the wheel
+      // Minnie sways along, and waves back when they say hello.
+      minnie.userData.head.rotation.z = Math.sin(time * (happy ? 7 : 1.8) + 1) * (happy ? 0.2 : 0.07);
+      minnie.userData.arm.rotation.set(0, 0, -0.5 + Math.sin(time * (happy ? 11 : 1.5)) * (happy ? 0.45 : 0.1));
+      minnie.position.y = 0.74 + (happy ? Math.abs(Math.sin(time * 7)) * 0.08 : 0);
       wheel.rotation.z = Math.sin(time * 0.5) * 0.4;
       state.puff -= dt;
       if (state.puff <= 0) {

@@ -313,3 +313,7 @@ Mark wanted the big ball (D-051); this gives it an inside (build 54, `rides/spac
 ## D-057 Star Keys in every park, and fireworks wherever she is
 
 Build 55. Six more Star Keys (19 in all): three in Epcot (across the lagoon by The American Adventure, between Norway and China, between the United Kingdom and Canada) and three in Animal Kingdom (DinoLand, Glow-Wing Grove, Africa). Keys are saved by their place in `KEY_SPOTS`, so the new ones were added on the end and keys already found stay found. Fireworks (the gentle ones at night, the big show after the last key, and the ones bought in the prize shop) now go up over whichever park she is in: the castle, Epcot's lagoon, or Animal Kingdom's great rock. The last key's message says "Watch the sky!".
+
+## D-058 Steamboat Minnie
+
+Build 56. Minnie as she was in the 1928 film (public domain in the US since 2024, like Mickey: D-049) now waves from the steamboat's bow: black and white only, a pale face, long nose, small black eyes with lashes, a little hat with a flower standing up, a short frilly skirt over pantaloons, plain black hands (no gloves) and plain shoes. Nothing from any later Minnie (no colour, no bow, no polka dots, no gloves). She signs the autograph book too (13 pages): the stop by the boat says "Meet Steamboat Mickey", then "Meet Steamboat Minnie", then "Wave to Mickey and Minnie". Check: `tools/shots.mjs classics`.

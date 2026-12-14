@@ -1042,7 +1042,7 @@ if (want('classics')) {
   await shot([-51.9, 4.1, -85.6], [-54.4, 3.2, -82.4]);
   await snap('classics-mickey', 2500);
   await shot(null, null);
-  for (const [id, x, z] of [['pooh', 25.1, -73.6], ['mickey', -50.9, -86.3]]) {
+  for (const [id, x, z] of [['pooh', 25.1, -73.6], ['mickey', -50.9, -86.3], ['minnie', -50.9, -86.3]]) {
     await stand(x, z);
     await page.waitForTimeout(2500);
     const before = await button();
@@ -1050,10 +1050,12 @@ if (want('classics')) {
     await page.waitForTimeout(1200);
     const card = await g(() => document.querySelector('.panel.autograph.open .who')?.textContent || 'no card');
     console.log(`${id}: "${before}" -> ${card} | button now: "${await button()}"`);
-    if (id === 'mickey') await snap('classics-meet-mickey', 300);
+    if (id === 'mickey' || id === 'minnie') await snap(`classics-meet-${id}`, 300);
+    await page.waitForTimeout(500);
+    await g(() => document.querySelectorAll('.panel.open .close').forEach((b) => b.click()));
     await page.waitForTimeout(500);
   }
-  console.log('book:', await g(() => JSON.parse(localStorage.getItem('omft.autographs') || '[]').filter((id) => ['pooh', 'mickey'].includes(id)).join(',')), '| pill:', await g(() => document.querySelector('.pill.book .n')?.textContent));
+  console.log('book:', await g(() => JSON.parse(localStorage.getItem('omft.autographs') || '[]').filter((id) => ['pooh', 'mickey', 'minnie'].includes(id)).join(',')), '| pill:', await g(() => document.querySelector('.pill.book .n')?.textContent));
 }
 if (want('taps')) {
   // Every button on every screen must be the thing a finger lands on. Open each layer of the page
