@@ -42,6 +42,7 @@ import { createGhostManor } from './rides/ghost.js';
 import { createKitchen } from './rides/kitchen.js';
 import { createSpaceship } from './rides/spaceship.js';
 import { createEverest } from './rides/everest.js';
+import { createSmallWorld } from './rides/smallworld.js';
 import { createSnowmen } from './snowmen.js';
 import { createSteamboat } from './steamboat.js';
 import { createShop } from './shop.js';
@@ -429,7 +430,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     scene.add(group);
     into[name] = { add: (...objects) => group.add(...objects) };
   }
-  const rides = [createCarousel({ scene: into.park, world }), createFlyers({ scene: into.park, world }), createTeacups({ scene: into.park, world }), createKiddie({ scene: into.park, world }), createLagoon({ scene: into.park, world }), createMine({ scene: into.park, world }), createJungle({ scene: into.park, world, loader, models: MODELS }), createGlider({ scene: into.epcot }), createIce({ scene: into.epcot, world }), createSafari({ scene: into.animal, world, say: (words, seconds) => toast(words, seconds) }), createGlowWing({ scene: into.animal }), createGalaxy({ scene: into.park, world }), createHoney({ scene: into.park, world }), createCosmic({ scene: into.epcot, world }), createGhostManor({ scene: into.park, world }), createKitchen({ scene: into.epcot, world }), createSpaceship({ scene: into.epcot, world, say: (words, seconds) => toast(words, seconds) }), createEverest({ scene: into.animal, world })];
+  const rides = [createCarousel({ scene: into.park, world }), createFlyers({ scene: into.park, world }), createTeacups({ scene: into.park, world }), createKiddie({ scene: into.park, world }), createLagoon({ scene: into.park, world }), createMine({ scene: into.park, world }), createJungle({ scene: into.park, world, loader, models: MODELS }), createGlider({ scene: into.epcot }), createIce({ scene: into.epcot, world }), createSafari({ scene: into.animal, world, say: (words, seconds) => toast(words, seconds) }), createGlowWing({ scene: into.animal }), createGalaxy({ scene: into.park, world }), createHoney({ scene: into.park, world }), createCosmic({ scene: into.epcot, world }), createGhostManor({ scene: into.park, world }), createKitchen({ scene: into.epcot, world }), createSpaceship({ scene: into.epcot, world, say: (words, seconds) => toast(words, seconds) }), createEverest({ scene: into.animal, world }), createSmallWorld({ scene: into.park, world })];
   // Epcot's lagoon show (a globe, fountains and fireworks at night).
   const lagoonShow = createLagoonShow({ scene: into.epcot, sparkles });
   const RIDE_PARK = new Map();
@@ -1274,6 +1275,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     kitchen: 'We shrank as small as mice and drove round a giant kitchen with Chef Pip!',
     spaceship: 'We rode a time machine inside the big silver ball, all the way up to the stars!',
     everest: 'We zoomed round a snowy mountain and waved to a friendly yeti!',
+    smallworld: 'We floated round the whole world in a little boat, and the dolls sang to us!',
   };
   const finale = createFinale({
     ui,

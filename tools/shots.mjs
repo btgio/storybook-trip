@@ -38,7 +38,7 @@ const page = await browser.newPage({ viewport: { width: viewWidth, height: viewH
 // Pictures are taken at full quality: this slow software renderer would otherwise trip the automatic lighter setting.
 await page.addInitScript(() => { if (!localStorage.getItem('omft.quality')) localStorage.setItem('omft.quality', 'full'); });
 // OPEN_ALL=1 starts with every level of the two newest rides open, to test one level alone (ONLY_LEVEL=3).
-if (process.env.OPEN_ALL) await page.addInitScript(() => { for (const key of ['omft.mine', 'omft.jungle', 'omft.glider', 'omft.ice', 'omft.safari', 'omft.glowwing', 'omft.galaxy', 'omft.honey', 'omft.cosmic', 'omft.ghost', 'omft.kitchen', 'omft.spaceship', 'omft.everest']) if (!localStorage.getItem(key)) localStorage.setItem(key, '{"open":3,"best":[1,1,0],"bonus":false}'); });
+if (process.env.OPEN_ALL) await page.addInitScript(() => { for (const key of ['omft.mine', 'omft.jungle', 'omft.glider', 'omft.ice', 'omft.safari', 'omft.glowwing', 'omft.galaxy', 'omft.honey', 'omft.cosmic', 'omft.ghost', 'omft.kitchen', 'omft.spaceship', 'omft.everest', 'omft.smallworld']) if (!localStorage.getItem(key)) localStorage.setItem(key, '{"open":3,"best":[1,1,0],"bonus":false}'); });
 const problems = [];
 page.on('console', (m) => { if (m.type() === 'error' && !/404|MIME/.test(m.text())) problems.push(m.text()); });
 page.on('response', (r) => { if (r.status() === 404 && /vendor/.test(r.url())) console.log('vendor 404:', r.url()); });
@@ -786,6 +786,7 @@ for (const [index, name, key, views] of [
   [11, 'galaxy', 'omft.galaxy', [[[78, 42, -40], [78, 0, -70]], [[54, 4, -57], [68, 2, -64]]]],
   [12, 'honey', 'omft.honey', [[[27, 34, -92], [27, 0, -62]], [[27, 4.5, -88], [26, 2, -76]]]],
   [13, 'cosmic', 'omft.cosmic', [[[58, 60, 318], [58, 4, 372]], [[10, 5, 384], [34, 4, 376]]]],
+  [18, 'smallworld', 'omft.smallworld', [[[30, 6, -98], [46, 6, -98]], [[34, 22, -74], [44, 2, -98]]]],
   [17, 'everest', 'omft.everest', [[[-440, 30, 40], [-402, 6, 77]], [[-426, 4, 96], [-412, 5, 78]], [[-372, 5, 104], [-384, 3, 92]]]],
   [16, 'spaceship', 'omft.spaceship', [[[-6, 3.5, 366], [0, 3, 380]]]],
   [15, 'kitchen', 'omft.kitchen', [[[-30, 4, 440], [-40, 2.5, 446]]]],
@@ -793,7 +794,7 @@ for (const [index, name, key, views] of [
 ]) {
   if (!want(name)) continue;
   const g = (fn, arg) => page.evaluate(fn, arg);
-  if ((index >= 7 && index <= 10) || (index >= 13 && index !== 14)) {
+  if ((index >= 7 && index <= 10) || (index >= 13 && index !== 14 && index !== 18)) {
     // These two are in Epcot: take the monorail first.
     await g((to) => window.__game.debug.travel(to), (index >= 9 && index <= 10) || index === 17 ? 'animal' : 'epcot');
     await page.waitForFunction(() => document.querySelector('.mono-trip').classList.contains('open'), null, { timeout: 60000 });

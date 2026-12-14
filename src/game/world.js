@@ -697,9 +697,14 @@ export async function buildWorld(scene, loader, base = './models') {
     const mainStreet = z > -36 && z < 50 && Math.abs(x) < 17;
     if (mainStreet || blocked(x, z, 3.2)) continue;
     const scale = random.range(5, 8);
-    await put('hex', random.pick(['tree_single_A', 'tree_single_B', 'tree_single_A']), x, z, scale, random() * 6.28, 0, { skin: await swaySkin('hex', 'tree_single_A') });
-    solid(x, z, 0.5);
+    const kind = random.pick(['tree_single_A', 'tree_single_B', 'tree_single_A']);
+    const turn = random() * 6.28;
     trees += 1;
+    // The ground kept clear for the small world's front. (The tree is still counted, and its
+    // random numbers still drawn, so every other tree stays exactly where it was.)
+    if (x > 34 && x < 54 && z > -108 && z < -86) continue;
+    await put('hex', kind, x, z, scale, turn, 0, { skin: await swaySkin('hex', 'tree_single_A') });
+    solid(x, z, 0.5);
   }
   // Rings of woods, hills and mountains around the whole park.
   for (let i = 0; i < 40; i += 1) {
