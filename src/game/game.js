@@ -38,6 +38,7 @@ import { nameArch, starGeometry } from './shapes.js';
 import { createFinale } from './finale.js';
 import { createCosmic } from './rides/cosmic.js';
 import { createGalaxy } from './rides/galaxy.js';
+import { createGhostManor } from './rides/ghost.js';
 import { createSnowmen } from './snowmen.js';
 import { createSteamboat } from './steamboat.js';
 import { createShop } from './shop.js';
@@ -61,7 +62,7 @@ const FAMILY = [
 const KEY_SPOTS = [
   [0, 20], [-21.8, -25.4, 4.2], [14.5, -31, 8.2], // Main Street and the hub
   [-52, -1], [-42.6, 3.4, 4.1], // Adventureland
-  [-82, -40], [-60, -34, 8.2], // Frontierland
+  [-82, -40], [-61.5, -23.5, 8.2], // Frontierland (over a bouncy mushroom)
   [-35.6, -61.4, 3.3], // Liberty Square
   [-12, -88, 8.2], [44, -110], [21.6, -81.2, 5.1], // Fantasyland
   [48.5, -41.5, 8.2], // Tomorrowland
@@ -387,7 +388,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     scene.add(group);
     into[name] = { add: (...objects) => group.add(...objects) };
   }
-  const rides = [createCarousel({ scene: into.park, world }), createFlyers({ scene: into.park, world }), createTeacups({ scene: into.park, world }), createKiddie({ scene: into.park, world }), createLagoon({ scene: into.park, world }), createMine({ scene: into.park, world }), createJungle({ scene: into.park, world, loader, models: MODELS }), createGlider({ scene: into.epcot }), createIce({ scene: into.epcot, world }), createSafari({ scene: into.animal, world, say: (words, seconds) => toast(words, seconds) }), createGlowWing({ scene: into.animal }), createGalaxy({ scene: into.park, world }), createHoney({ scene: into.park, world }), createCosmic({ scene: into.epcot, world })];
+  const rides = [createCarousel({ scene: into.park, world }), createFlyers({ scene: into.park, world }), createTeacups({ scene: into.park, world }), createKiddie({ scene: into.park, world }), createLagoon({ scene: into.park, world }), createMine({ scene: into.park, world }), createJungle({ scene: into.park, world, loader, models: MODELS }), createGlider({ scene: into.epcot }), createIce({ scene: into.epcot, world }), createSafari({ scene: into.animal, world, say: (words, seconds) => toast(words, seconds) }), createGlowWing({ scene: into.animal }), createGalaxy({ scene: into.park, world }), createHoney({ scene: into.park, world }), createCosmic({ scene: into.epcot, world }), createGhostManor({ scene: into.park, world })];
   const RIDE_PARK = new Map();
   rides.forEach((ride) => RIDE_PARK.set(ride, { glider: 'epcot', ice: 'epcot', cosmic: 'epcot', safari: 'animal', glowwing: 'animal' }[ride.id] || 'park'));
   const stamps = JSON.parse(localStorage.getItem('omft.rides') || '{}');
@@ -1187,6 +1188,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     galaxy: 'We zoomed through the stars on a rocket!',
     honey: 'We bounced along in a giant honey pot, and met Pooh and Piglet!',
     cosmic: 'We launched BACKWARDS into space and spun round the planets!',
+    ghost: 'We rode round the Friendly Ghost Manor and the ghosts did silly tricks!',
   };
   const finale = createFinale({
     ui,

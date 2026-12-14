@@ -276,6 +276,22 @@ export function createAudio() {
   };
   const stomp = () => sweep(90, 45, 0.12, 'sine', 0.22);
 
+  // A friendly ghost's giggle: three quick wobbly "hee"s going up.
+  const giggle = () => {
+    [0, 0.11, 0.22].forEach((start, i) => {
+      const f = 880 * 2 ** (i / 5);
+      setTimeout(() => sweep(f, f * 1.35, 0.09, 'sine', 0.13), start * 1000);
+    });
+  };
+  // A silly-spooky organ note: a note and its fifth on reedy triangles, a little wobbly.
+  const ORGAN = [294, 349, 392, 440, 523, 587, 698];
+  const organ = (step = 0) => {
+    const f = ORGAN[((step % ORGAN.length) + ORGAN.length) % ORGAN.length];
+    tone(f, 0, 0.6, 'triangle', 0.12);
+    tone(f * 1.5, 0, 0.5, 'triangle', 0.06);
+    tone(f * 2, 0, 0.35, 'sine', 0.05);
+  };
+
   // The click of a coaster chain pulling the train uphill.
   const clack = () => {
     tone(1900, 0, 0.03, 'square', 0.035);
@@ -376,5 +392,5 @@ export function createAudio() {
     if (master) master.gain.value = muted ? 0 : LOUDNESS[volume];
   }
 
-  return { whistle, steamWhistle, setVolume, volume: () => volume, unlock, startMusic, resume, pause, setTempo, setParade, bell: rideBell, toot, clack, jump, land, boing, coin, smash, splash, treasure, roar, stomp, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
+  return { whistle, steamWhistle, setVolume, volume: () => volume, unlock, startMusic, resume, pause, setTempo, setParade, bell: rideBell, toot, clack, giggle, organ, jump, land, boing, coin, smash, splash, treasure, roar, stomp, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
 }

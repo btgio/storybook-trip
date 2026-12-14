@@ -84,7 +84,7 @@ export const MUSHROOMS = [
   [14.5, -31], // east of the hub, under a Star Key
   [-12, -88], // Fantasyland
   [44, -38], [48.5, -41.5], // Tomorrowland, one after another
-  [-60, -34], // on the way into Frontierland
+  [-61.5, -23.5], // between Adventureland and Frontierland, by the Friendly Ghost Manor
   [5.5, 49], // right by the start, to try jumping
 ];
 
@@ -198,9 +198,7 @@ export const ARCHES = [
 // Rides from the brief that are not built yet, at their real places in the
 // park. Each gets an "Opening soon" signpost, and is removed from this list
 // when it opens.
-export const COMING_SOON = [
-  ['Friendly Ghost Manor', -49, -60],
-];
+export const COMING_SOON = []; // (the Friendly Ghost Manor opened in build 50)
 
 // Epcot: a second park, far to the south of the Magic Kingdom, beyond the
 // mountains that ring it (which reach to about z = 270). As in the real one, you come in from the north, the lagoon lies
