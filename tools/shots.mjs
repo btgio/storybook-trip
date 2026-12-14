@@ -728,6 +728,7 @@ for (const [index, name, key, views] of [
     await snap(`${name}-ride${level}`, name === 'cosmic' ? 11000 : 16000);
     if (level === 2) await snap(`${name}-ride2b`, name === 'cosmic' ? 24000 : 9000);
     if (level === 2 && name === 'cosmic') await snap('cosmic-ride2c', 14000);
+    if (level === 1 && name === 'honey') for (const k of [1, 2, 3]) await snap(`honey-friends${k}`, 7000);
     await g(() => { window.__game.debug.speed = 5; });
     await page.waitForFunction(() => !window.__game.debug.riding.ride, null, { timeout: 500000 });
     await g(() => { window.__game.debug.speed = 1; });
@@ -950,6 +951,31 @@ if (want('drawcount')) {
     }
     return 'not found';
   }));
+}
+if (want('classics')) {
+  // Pooh and Piglet by the Honey Pot Ride, and Steamboat Mickey on the lake: how they look, and meeting each.
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  const button = () => g(() => { const b = document.querySelector('.board'); return b && b.offsetParent ? b.textContent.trim() : 'none'; });
+  const stand = (x, z) => g(([px, pz]) => { const d = window.__game.debug; d.hero.root.position.set(px, 0, pz); Object.assign(d.air, { y: 0, vy: 0, grounded: true }); }, [x, z]);
+  await shot([24.6, 2.2, -69.6], [22.9, 1.4, -75]);
+  await snap('classics-pooh', 2500);
+  await shot([-48.6, 2.6, -88.8], [-54.6, 2.6, -82.2]);
+  await snap('classics-steamboat', 3500);
+  await shot([-51.9, 4.1, -85.6], [-54.4, 3.2, -82.4]);
+  await snap('classics-mickey', 2500);
+  await shot(null, null);
+  for (const [id, x, z] of [['pooh', 25.1, -73.6], ['mickey', -50.9, -86.3]]) {
+    await stand(x, z);
+    await page.waitForTimeout(2500);
+    const before = await button();
+    await page.click('.board', { force: true });
+    await page.waitForTimeout(1200);
+    const card = await g(() => document.querySelector('.panel.autograph.open .who')?.textContent || 'no card');
+    console.log(`${id}: "${before}" -> ${card} | button now: "${await button()}"`);
+    if (id === 'mickey') await snap('classics-meet-mickey', 300);
+    await page.waitForTimeout(500);
+  }
+  console.log('book:', await g(() => JSON.parse(localStorage.getItem('omft.autographs') || '[]').filter((id) => ['pooh', 'mickey'].includes(id)).join(',')), '| pill:', await g(() => document.querySelector('.pill.book .n')?.textContent));
 }
 if (want('volume')) {
   // The volume setting in the grown-ups' panel: picks, saves, and survives a reload.

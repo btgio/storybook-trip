@@ -39,6 +39,7 @@ import { createFinale } from './finale.js';
 import { createCosmic } from './rides/cosmic.js';
 import { createGalaxy } from './rides/galaxy.js';
 import { createSnowmen } from './snowmen.js';
+import { createSteamboat } from './steamboat.js';
 import { createShop } from './shop.js';
 import { styleScene, styleUniforms } from './style.js';
 import { createVoices } from './voices.js';
@@ -1108,6 +1109,24 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     },
   });
 
+  // ---- Pooh by the Honey Pot Ride, and Mickey on his steamboat (both from the public domain: D-049) ----
+  const steamboat = createSteamboat({ scene: into.park, colliders: world.colliders });
+  const honeyRide = rides.find((ride) => ride.id === 'honey');
+  const POOH_LINES = ['Oh, bother! There is honey on my nose.', 'Piglet says hello too!', 'Is it time for a little something?', 'Shall we go and look for honey?'];
+  function meetStoryFriend(id) {
+    if (mode.name !== 'play') return;
+    audio.unlock();
+    if (id === 'pooh') {
+      honeyRide.greetPooh();
+      audio.boing();
+    } else {
+      steamboat.greet(audio);
+    }
+    if (autograph(id)) return;
+    people.forEach((person) => person.cheer());
+    toast(id === 'pooh' ? `🍯 "${POOH_LINES[Math.floor(Math.random() * POOH_LINES.length)]}"` : '🎵 Steamboat Mickey whistles a happy tune!', 4);
+  }
+
   // ---- Find Cousin Snowman: eight hiding places across the three parks ----
   const snowmen = createSnowmen({ scene, colliders: world.colliders });
   faceStore.get('cousin').then((saved) => snowmen.setFace(saved)).catch(() => {});
@@ -1165,7 +1184,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     safari: 'Look at the giraffe we saw on safari!',
     glowwing: 'We rode a giant glowing moth at night!',
     galaxy: 'We zoomed through the stars on a rocket!',
-    honey: 'We bounced along in a giant honey pot!',
+    honey: 'We bounced along in a giant honey pot, and met Pooh and Piglet!',
     cosmic: 'We launched BACKWARDS into space and spun round the planets!',
   };
   const finale = createFinale({
@@ -1392,6 +1411,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     ...story.stops(),
     ...finale.stops(),
     ...snowmen.stops(foundSnowman),
+    { x: honeyRide.pooh.x, z: honeyRide.pooh.z, reach: 2.6, label: () => (book.has('pooh') ? '🍯 Hug Winnie-the-Pooh' : '✍️ Meet Winnie-the-Pooh'), go: () => meetStoryFriend('pooh') },
+    { x: steamboat.stop.x, z: steamboat.stop.z, reach: 3.2, label: () => (book.has('mickey') ? '🎵 Wave to Steamboat Mickey' : '✍️ Meet Steamboat Mickey'), go: () => meetStoryFriend('mickey') },
     { x: FLY_HOME.x, z: FLY_HOME.z, reach: 3, label: '✈️ Fly home to see Anya and Peepaw', go: () => finale.begin(), ready: () => !finale.isOn() && activeBounds === BOUNDS },
     ...friends.list.map((friend) => ({ x: friend.x, z: friend.z, y: friend.y, reach: 3, label: () => friendLabel(friend), go: () => meetFriend(friend), ready: () => time >= (friend.rest || 0) })),
     ...rides.map((ride) => ({ x: ride.gate.x, z: ride.gate.z, y: ride.gate.y || 0, reach: 3, label: `${ride.icon} Ride!`, go: () => (ride.levels ? chooseLevel(ride) : startRide(ride)) })),
@@ -1519,7 +1540,11 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   }
   const offStop = { label: '⬇️ Hop off', go: hopOff };
   boardEl.addEventListener('click', () => {
-    if (riding.near) riding.near.go();
+    const near = riding.near;
+    if (!near) return;
+    near.go();
+    // What the button says may have changed with the tap (a page signed, a snowman found).
+    if (typeof near.label === 'function' && riding.near === near) boardEl.textContent = near.label();
   });
   const jumpEl = hud.querySelector('.jump');
   jumpEl.addEventListener('pointerdown', (event) => {
@@ -1884,6 +1909,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     story.update(dt);
     finale.update(dt);
     snowmen.update(dt, time, camera);
+    steamboat.update(dt, time, camera);
     if (world.sets.marker && world.sets.marker.visible) {
       world.sets.marker.rotation.y = time * 2;
       world.sets.marker.position.y = (world.sets.marker.userData.y || 3.4) + Math.sin(time * 2.4) * 0.2;

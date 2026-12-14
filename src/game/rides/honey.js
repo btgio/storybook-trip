@@ -4,8 +4,12 @@
 // to make the pot hop, and time the hops to pop the honey pots, balloons and
 // bubbles floating overhead; each pops with a chime. Three levels.
 //
-// The teddy bear at the door, the bunnies, the owl and the hedgehog are this
-// game's own plain storybook animals (no character from any film or book).
+// Winnie-the-Pooh and Piglet wait at the door, and Owl, Eeyore, Rabbit, Kanga
+// and Roo, and Tigger live along the path. They are drawn after A. A. Milne's
+// books of 1926 and 1928, which are in the public domain in the United States
+// (Pooh as E. H. Shepard first coloured him: a plain brown bear with no shirt).
+// Nothing is taken from Disney's films: no red shirt, no golden-yellow fur, no
+// bow on Eeyore's tail, no springy tail for Tigger. See docs/DECISIONS.md D-049.
 // See carousel.js for what a ride must provide.
 
 import * as THREE from 'three';
@@ -79,32 +83,120 @@ function makePot() {
 }
 
 // ---- the storybook animals, each about a metre tall, facing +z ----
-function makeTeddy() {
+// Winnie-the-Pooh: a round brown bear with a big tummy, little round ears and no clothes at all.
+function makePooh() {
   const bear = new THREE.Group();
-  const fur = '#d9a66a';
-  ball(bear, fur, 1.5, 1.6, 1.3, 0, 0.8, 0);
-  ball(bear, '#f1d3a6', 0.9, 1.0, 0.5, 0, 0.75, 0.48);
-  ball(bear, fur, 1.2, 1.1, 1.1, 0, 1.85, 0.05);
-  ball(bear, '#f1d3a6', 0.56, 0.44, 0.4, 0, 1.72, 0.52);
-  ball(bear, '#3a2a22', 0.16, 0.12, 0.1, 0, 1.8, 0.72);
+  const fur = '#a8723e';
+  const pale = '#d2a274';
+  ball(bear, fur, 1.55, 1.6, 1.4, 0, 0.82, 0); // tummy
+  ball(bear, pale, 1.0, 1.05, 0.6, 0, 0.78, 0.46);
+  ball(bear, fur, 1.18, 1.08, 1.08, 0, 1.86, 0.04); // head
+  ball(bear, pale, 0.52, 0.4, 0.44, 0, 1.74, 0.5); // muzzle
+  ball(bear, '#2a1c14', 0.15, 0.11, 0.1, 0, 1.82, 0.72); // nose
   for (const side of [-1, 1]) {
-    ball(bear, fur, 0.44, 0.44, 0.2, side * 0.46, 2.36, 0);
-    ball(bear, '#3a2a22', 0.09, 0.09, 0.06, side * 0.2, 1.98, 0.56);
-    ball(bear, fur, 0.5, 0.5, 0.9, side * 0.5, 0.22, 0.55); // legs, out in front
+    ball(bear, fur, 0.38, 0.38, 0.18, side * 0.44, 2.32, -0.02); // ears
+    ball(bear, '#2a1c14', 0.08, 0.1, 0.06, side * 0.19, 1.98, 0.54); // eyes
+    ball(bear, fur, 0.52, 0.46, 0.86, side * 0.48, 0.22, 0.5); // legs, out in front
   }
-  ball(bear, fur, 0.4, 0.9, 0.4, -0.78, 1.0, 0.2).rotation.z = -0.5;
-  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.11, 8, 16), paint('#4aa8ff'));
-  scarf.rotation.x = Math.PI / 2;
-  scarf.position.y = 1.42;
-  bear.add(scarf);
+  ball(bear, fur, 0.4, 0.9, 0.4, -0.8, 1.0, 0.22).rotation.z = -0.5; // the arm round his honey pot
   // The arm that waves stays its own piece.
   const merged = mergeInside(bear, [], true);
   const arm = new THREE.Group();
-  arm.position.set(0.7, 1.25, 0.15);
+  arm.position.set(0.72, 1.25, 0.15);
   ball(arm, fur, 0.4, 0.95, 0.4, 0.12, 0.38, 0);
   merged.add(arm);
   merged.userData.arm = arm;
   return merged;
+}
+// Piglet: very small, pale pink, with big ears.
+function makePiglet() {
+  const pig = new THREE.Group();
+  const skin = '#f3c4c4';
+  ball(pig, skin, 0.62, 0.72, 0.58, 0, 0.44, 0);
+  ball(pig, skin, 0.56, 0.54, 0.52, 0, 0.98, 0.04);
+  ball(pig, '#e9a4a8', 0.22, 0.17, 0.12, 0, 0.94, 0.3);
+  for (const side of [-1, 1]) {
+    ball(pig, skin, 0.17, 0.2, 0.06, side * 0.22, 1.24, 0.02).rotation.z = -side * 0.7; // small ears, out to the sides
+    ball(pig, '#2a1c14', 0.06, 0.07, 0.05, side * 0.1, 1.06, 0.25);
+    ball(pig, skin, 0.16, 0.3, 0.16, side * 0.14, 0.12, 0.02);
+  }
+  return mergeInside(pig, [], true);
+}
+// Eeyore: a grey donkey with a long sad face, drooping ears and a dark mane.
+function makeEeyore() {
+  const donkey = new THREE.Group();
+  const coat = '#9a9ea8';
+  ball(donkey, coat, 0.8, 0.8, 1.5, 0, 0.95, 0);
+  for (const [x, z] of [[-0.24, 0.5], [0.24, 0.5], [-0.24, -0.5], [0.24, -0.5]]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.09, 0.7, 6), paint(coat));
+    leg.position.set(x, 0.35, z);
+    leg.castShadow = true;
+    donkey.add(leg);
+  }
+  const neck = ball(donkey, coat, 0.36, 0.7, 0.36, 0, 1.3, 0.62);
+  neck.rotation.x = 0.7;
+  ball(donkey, coat, 0.46, 0.46, 0.9, 0, 1.38, 1.05).rotation.x = 0.45; // the long head, hanging low
+  ball(donkey, '#c9cbd2', 0.36, 0.3, 0.3, 0, 1.18, 1.42);
+  for (const side of [-1, 1]) {
+    ball(donkey, coat, 0.14, 0.5, 0.14, side * 0.2, 1.52, 0.82).rotation.z = side * 1.1; // drooping ears
+    ball(donkey, '#2a1c14', 0.06, 0.05, 0.05, side * 0.16, 1.45, 1.22);
+  }
+  ball(donkey, '#3a3a44', 0.12, 0.2, 0.6, 0, 1.4, 0.45); // mane
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.6, 5), paint('#3a3a44'));
+  tail.position.set(0, 0.8, -0.8);
+  tail.rotation.x = 0.4;
+  donkey.add(tail);
+  return mergeInside(donkey, [], true);
+}
+// Kanga, with Roo in her pouch.
+function makeKanga() {
+  const roo = new THREE.Group();
+  const coat = '#b48a5c';
+  ball(roo, coat, 0.8, 1.2, 0.7, 0, 0.78, 0);
+  ball(roo, '#d9bc94', 0.5, 0.56, 0.3, 0, 0.66, 0.28); // the pouch
+  ball(roo, coat, 0.5, 0.5, 0.56, 0, 1.52, 0.08);
+  ball(roo, coat, 0.26, 0.24, 0.36, 0, 1.46, 0.36);
+  for (const side of [-1, 1]) {
+    ball(roo, coat, 0.14, 0.38, 0.1, side * 0.15, 1.86, 0);
+    ball(roo, '#2a1c14', 0.06, 0.06, 0.05, side * 0.12, 1.58, 0.3);
+    ball(roo, coat, 0.26, 0.22, 0.6, side * 0.22, 0.1, 0.22); // big feet
+  }
+  const tail = ball(roo, coat, 0.26, 0.26, 1.0, 0, 0.24, -0.6);
+  tail.rotation.x = -0.3;
+  // Roo, peeking out.
+  ball(roo, '#c49a6c', 0.3, 0.3, 0.3, 0, 0.96, 0.36);
+  for (const side of [-1, 1]) {
+    ball(roo, '#c49a6c', 0.07, 0.17, 0.06, side * 0.08, 1.15, 0.34);
+    ball(roo, '#2a1c14', 0.04, 0.04, 0.03, side * 0.06, 0.99, 0.5);
+  }
+  return mergeInside(roo, [], true);
+}
+// Tigger: a striped tiger standing on his hind legs (he bounces on his feet, as in the book).
+function makeTigger() {
+  const tiger = new THREE.Group();
+  const coat = '#e8913c';
+  const stripe = '#3a2a22';
+  ball(tiger, coat, 0.7, 1.1, 0.62, 0, 0.82, 0);
+  ball(tiger, '#f6dcb4', 0.42, 0.66, 0.2, 0, 0.82, 0.26);
+  ball(tiger, coat, 0.6, 0.56, 0.56, 0, 1.6, 0.06);
+  ball(tiger, '#f6dcb4', 0.3, 0.22, 0.24, 0, 1.52, 0.3);
+  ball(tiger, '#2a1c14', 0.1, 0.07, 0.06, 0, 1.58, 0.42);
+  for (const side of [-1, 1]) {
+    ball(tiger, coat, 0.17, 0.2, 0.1, side * 0.22, 1.9, 0);
+    ball(tiger, '#2a1c14', 0.06, 0.07, 0.05, side * 0.12, 1.68, 0.3);
+    ball(tiger, coat, 0.2, 0.5, 0.24, side * 0.18, 0.2, 0.04); // legs
+  }
+  for (const y of [0.55, 0.8, 1.05]) {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.035, 5, 16), paint(stripe));
+    band.rotation.x = Math.PI / 2;
+    band.position.y = y;
+    tiger.add(band);
+  }
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.8, 6), paint(coat));
+  tail.position.set(0, 0.6, -0.42);
+  tail.rotation.x = 0.8;
+  tiger.add(tail);
+  return mergeInside(tiger, [], true);
 }
 function makeBunny(coat) {
   const bunny = new THREE.Group();
@@ -133,20 +225,22 @@ function makeOwl() {
   ball(owl, '#ffb347', 0.1, 0.12, 0.14, 0, 1.3, 0.38);
   return mergeInside(owl, [], true);
 }
-function makeHedgehog() {
-  const hog = new THREE.Group();
-  ball(hog, '#8a6a48', 1.0, 0.8, 1.3, 0, 0.42, -0.1);
-  ball(hog, '#f1d3a6', 0.6, 0.5, 0.7, 0, 0.36, 0.5);
-  ball(hog, '#3a2a22', 0.1, 0.1, 0.1, 0, 0.36, 0.86);
-  for (const side of [-1, 1]) ball(hog, '#3a2a22', 0.07, 0.07, 0.05, side * 0.16, 0.5, 0.68);
-  for (let i = 0; i < 9; i += 1) {
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.34, 5), paint('#6b4e34'));
-    const a = (i / 9) * Math.PI - Math.PI / 2;
-    spike.position.set(Math.sin(a) * 0.36, 0.8 + Math.cos(a * 2) * 0.05, -0.15 + (i % 3) * 0.22 - 0.2);
-    spike.rotation.z = -Math.sin(a) * 0.7;
-    hog.add(spike);
-  }
-  return mergeInside(hog, [], true);
+// The words on Pooh's pot, as he spells them in the book.
+function hunnyLabel() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 64;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#fff8e8';
+  g.fillRect(0, 0, 128, 64);
+  g.fillStyle = '#5c3a1e';
+  g.font = 'bold 34px Georgia, serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('HUNNY', 64, 34);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return map;
 }
 
 export function createHoney({ scene, world }) {
@@ -191,7 +285,7 @@ export function createHoney({ scene, world }) {
     scene.add(road);
   }
 
-  // ---- the way in: a giant open storybook, a honey tree, and the teddy bear ----
+  // ---- the way in: a giant open storybook, a honey tree, and Pooh and Piglet ----
   frame(0, f); // the path's most northerly point
   const gate = { x: f.position.x - 0.5, z: f.position.z - 4.6 };
   const marker = rideMarker(scene, gate);
@@ -241,20 +335,33 @@ export function createHoney({ scene, world }) {
   });
   scene.add(mergeInside(tree, [], true));
   world.colliders.push({ x: tree.position.x, z: tree.position.z, r: 1.3 });
-  const teddy = makeTeddy();
+  const teddy = makePooh();
   teddy.scale.setScalar(1.25);
   teddy.position.set(tree.position.x + 1.9, 0, tree.position.z + 1.6);
   teddy.rotation.y = 0.9;
   scene.add(teddy);
   world.colliders.push({ x: teddy.position.x, z: teddy.position.z, r: 1 });
+  const piglet = makePiglet();
+  piglet.scale.setScalar(1.25);
+  piglet.position.set(tree.position.x + 0.5, 0, tree.position.z + 2.7);
+  piglet.rotation.y = 0.7;
+  scene.add(piglet);
+  world.colliders.push({ x: piglet.position.x, z: piglet.position.z, r: 0.6 });
   {
-    // His own little honey pot.
+    // His honey pot, labelled the way he spells it.
     const jar = new THREE.Group();
     ball(jar, '#dd8f42', 0.8, 0.8, 0.8, 0, 0.4, 0);
     ball(jar, '#ffc93c', 0.6, 0.2, 0.6, 0, 0.8, 0);
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.25), new THREE.MeshLambertMaterial({ map: hunnyLabel() }));
+    label.position.set(0, 0.42, 0.405);
+    jar.add(label);
     jar.position.set(teddy.position.x + 1.1, 0, teddy.position.z + 0.9);
-    scene.add(mergeInside(jar, [], true));
+    jar.rotation.y = 0.9;
+    scene.add(jar);
   }
+  // Where a grown-up's button appears to meet Pooh: in front of him, away from the ride's gate.
+  const poohSpot = { x: teddy.position.x + Math.sin(0.9) * 2.2, z: teddy.position.z + Math.cos(0.9) * 2.2 };
+  let poohHop = 0;
 
   // ---- the three little worlds along the path ----
   const scenery = new THREE.Group();
@@ -300,7 +407,7 @@ export function createHoney({ scene, world }) {
   }
   scene.add(leaves.points);
   friend(makeOwl(), third * 0.35, 1, 1.5);
-  friend(makeHedgehog(), third * 0.7, -1, 1.5);
+  friend(makeEeyore(), third * 0.7, -1, 1.25);
   // 2. Bouncing Meadow: flowers, spotted mushrooms and bunnies.
   for (let i = 0; i < 34; i += 1) {
     frame(third * 1.05 + random() * third * 0.9, f);
@@ -329,8 +436,8 @@ export function createHoney({ scene, world }) {
     for (let k = 0; k < 5; k += 1) ball(scenery, '#ffffff', 0.34, 0.16, 0.34, x + Math.cos(k * 1.26) * 0.75, h + 0.5, z + Math.sin(k * 1.26) * 0.75);
     world.colliders.push({ x, z, r: 0.6 });
   }
-  friend(makeBunny('#ffffff'), third * 1.3, -1, 1.5);
-  friend(makeBunny('#d9c2a6'), third * 1.65, 1, 1.3);
+  friend(makeBunny('#c9a77a'), third * 1.3, -1, 1.5); // Rabbit
+  friend(makeKanga(), third * 1.65, 1, 1.3);
   // 3. Dreamy Bubbles: pastel cloud-puffs on the ground and big bubbles drifting overhead.
   for (let i = 0; i < 10; i += 1) {
     frame(third * 2.08 + (i / 10) * third * 0.86, f);
@@ -356,8 +463,9 @@ export function createHoney({ scene, world }) {
   }
   bubbles.instanceColor.needsUpdate = true;
   scene.add(bubbles);
-  friend(makeBunny('#ffd6ea'), third * 2.4, 1, 1.4);
-  friend(makeHedgehog(), third * 2.75, -1, 1.3);
+  friend(makeTigger(), third * 2.4, 1, 1.4);
+  const tigger = friends[friends.length - 1];
+  tigger.bouncy = true;
   const dummy = new THREE.Object3D();
   const floatBubbles = (time) => {
     for (let i = 0; i < BUBBLES; i += 1) {
@@ -456,6 +564,11 @@ export function createHoney({ scene, world }) {
 
   return {
     id: 'honey',
+    // For the button that meets Pooh (in game.js), and his bounce when she does.
+    pooh: poohSpot,
+    greetPooh() {
+      poohHop = 1.6;
+    },
     name: 'Bouncing Honey Pot Ride',
     icon: '🍯',
     gate,
@@ -474,12 +587,18 @@ export function createHoney({ scene, world }) {
 
     idle(time, riding, dt = 0) {
       marker.idle(time, riding);
-      teddy.userData.arm.rotation.z = -0.9 + Math.sin(time * 4) * 0.45; // a friendly wave
+      teddy.userData.arm.rotation.z = -0.9 + Math.sin(time * (poohHop > 0 ? 9 : 4)) * 0.45; // a friendly wave
+      // After a hello, Pooh and Piglet give a happy little bounce.
+      poohHop = Math.max(0, poohHop - dt);
+      const bounce = poohHop > 0 ? Math.abs(Math.sin(poohHop * 8)) * 0.35 : 0;
+      teddy.position.y = bounce;
+      piglet.position.y = bounce * 1.3;
       if (!riding) placePot(time);
       // The woodland friends hop for a moment whenever the pot goes by.
       for (const friendly of friends) {
         friendly.hop = Math.max(0, friendly.hop - dt);
-        friendly.model.position.y = friendly.hop > 0 ? Math.abs(Math.sin(friendly.hop * 9)) * 0.5 : 0;
+        // Tigger never stops bouncing.
+        friendly.model.position.y = friendly.bouncy ? Math.abs(Math.sin(time * 4.5)) * (friendly.hop > 0 ? 1.1 : 0.55) : friendly.hop > 0 ? Math.abs(Math.sin(friendly.hop * 9)) * 0.5 : 0;
       }
       floatBubbles(time);
     },

@@ -40,6 +40,9 @@ export const QUESTS = {
 export const EXTRA_PAGES = [
   { id: 'rexy', name: 'Rexy the T-Rex', icon: '🦖', where: 'Ride the T-Rex in Frontierland', note: 'ROAR! (That means: {name} is my favourite rider.)', paw: true },
   { id: 'cousin', name: 'Cousin', icon: '🍦', where: "Get a treat at Cousin's Cart", note: 'Merry Christmas, {name}! Love from your Cousin.' },
+  // From the public domain (see D-049): Pooh as in the 1926 book, Mickey as in the 1928 film.
+  { id: 'pooh', name: 'Winnie-the-Pooh', icon: '🍯', where: 'By the Honey Pot Ride', note: 'Hello, {name}! Is it time for a little something?' },
+  { id: 'mickey', name: 'Steamboat Mickey', icon: '🎵', where: 'On the steamboat by the lake', note: 'Toot toot, {name}! Welcome aboard!' },
 ];
 export const PAGES = [...FRIENDS, ...EXTRA_PAGES];
 

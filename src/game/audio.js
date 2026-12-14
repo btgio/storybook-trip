@@ -282,6 +282,61 @@ export function createAudio() {
     tone(240, 0, 0.05, 'triangle', 0.08);
   };
 
+  // A cheerful little whistled tune (the game's own): pure tones with a wobble, like a person whistling.
+  const whistle = () => {
+    if (!context) return;
+    const notes = [[784, 0, 0.17], [880, 0.19, 0.17], [988, 0.38, 0.17], [784, 0.57, 0.3], [659, 0.92, 0.17], [784, 1.11, 0.17], [1047, 1.3, 0.5]];
+    for (const [frequency, start, length] of notes) {
+      const t = context.currentTime + start;
+      const osc = context.createOscillator();
+      const wobble = context.createOscillator();
+      const depth = context.createGain();
+      const gain = context.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(frequency * 0.97, t);
+      osc.frequency.linearRampToValueAtTime(frequency, t + 0.04);
+      wobble.frequency.value = 6.5;
+      depth.gain.value = frequency * 0.012;
+      wobble.connect(depth);
+      depth.connect(osc.frequency);
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.15, t + 0.03);
+      gain.gain.setValueAtTime(0.15, t + length - 0.05);
+      gain.gain.linearRampToValueAtTime(0, t + length);
+      osc.connect(gain);
+      gain.connect(master);
+      osc.start(t);
+      wobble.start(t);
+      osc.stop(t + length + 0.05);
+      wobble.stop(t + length + 0.05);
+    }
+  };
+  // A steamboat's whistle: a soft, breathy chord, twice.
+  const steamWhistle = () => {
+    if (!context) return;
+    for (const [start, length] of [[0, 0.45], [0.6, 0.95]]) {
+      const t = context.currentTime + start;
+      for (const frequency of [370, 466, 554]) {
+        const osc = context.createOscillator();
+        const filter = context.createBiquadFilter();
+        const gain = context.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.value = frequency;
+        filter.type = 'lowpass';
+        filter.frequency.value = 1100;
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(0.045, t + 0.06);
+        gain.gain.setValueAtTime(0.045, t + length - 0.12);
+        gain.gain.linearRampToValueAtTime(0, t + length);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(master);
+        osc.start(t);
+        osc.stop(t + length + 0.05);
+      }
+    }
+  };
+
   // A friendly little trumpet, for the flying elephants.
   const toot = () => {
     if (!context) return;
@@ -321,5 +376,5 @@ export function createAudio() {
     if (master) master.gain.value = muted ? 0 : LOUDNESS[volume];
   }
 
-  return { setVolume, volume: () => volume, unlock, startMusic, resume, pause, setTempo, setParade, bell: rideBell, toot, clack, jump, land, boing, coin, smash, splash, treasure, roar, stomp, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
+  return { whistle, steamWhistle, setVolume, volume: () => volume, unlock, startMusic, resume, pause, setTempo, setParade, bell: rideBell, toot, clack, jump, land, boing, coin, smash, splash, treasure, roar, stomp, chime, sparkle, boom, whoosh, fanfare, setMuted, isMuted: () => muted };
 }
