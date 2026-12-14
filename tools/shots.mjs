@@ -168,6 +168,26 @@ if (want('postcard')) {
   await page.click('.postcards .pc-back');
   await page.click('.postcards .close');
 }
+if (want('lagoonshow')) {
+  // Epcot's lagoon show: start it from its stop, look part-way through, end it.
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  await g(() => window.__game.debug.travel('epcot'));
+  await page.waitForFunction(() => document.querySelector('.mono-trip').classList.contains('open'), null, { timeout: 60000 });
+  await page.waitForFunction(() => !document.querySelector('.mono-trip').classList.contains('open'), null, { timeout: 60000 });
+  await g(() => { const d = window.__game.debug; d.hero.root.position.set(-8.0, 0, 409.9); Object.assign(d.air, { y: 0, vy: 0, grounded: true }); });
+  await page.waitForTimeout(2500);
+  console.log('button:', await g(() => document.querySelector('.board').textContent.trim()));
+  await page.click('.board', { force: true });
+  await g(() => { window.__game.debug.speed = 2; });
+  await snap('lagoonshow-1', 4000);
+  await g(() => window.__game.debug.wand());
+  await snap('lagoonshow-2', 3000);
+  console.log('button during:', await g(() => document.querySelector('.board').textContent.trim()));
+  await page.click('.board', { force: true });
+  await g(() => { window.__game.debug.speed = 1; });
+  await page.waitForTimeout(1500);
+  console.log('after: camera free', await g(() => window.__game.debug.shot === null));
+}
 if (want('map')) {
   await page.evaluate(() => { window.__game.debug.scene.fog.far = 2000; });
   await shot([-11, 250, -36.9], [-11, 0, -37]);

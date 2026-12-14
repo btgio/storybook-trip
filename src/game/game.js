@@ -50,6 +50,7 @@ import { createVoices } from './voices.js';
 import { loadSlot } from './slots.js';
 import { createMonorailTrip } from './monorail-trip.js';
 import { createPostcards } from './postcards.js';
+import { SHOW_SECONDS, createLagoonShow } from './lagoon-show.js';
 import { ANIMAL, EPCOT, HOME, MONORAIL, SHIP, onShip, roundLagoon } from './layout.js';
 import { BALL } from './epcot.js';
 import { clamp, lerp, smooth, turnToward } from './util.js';
@@ -345,7 +346,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       z = ANIMAL.z - 8 + (Math.random() - 0.5) * 14;
       y = 10;
     }
-    rockets.push({ x, y, z, top: 40 + Math.random() * 22, speed: 52 + Math.random() * 8, tone: FIRE_TONES[Math.floor(Math.random() * FIRE_TONES.length)], sound });
+    const top = activeBounds === EPCOT.box ? 24 + Math.random() * 12 : 40 + Math.random() * 22; // lower over the lagoon, to fit the view
+    rockets.push({ x, y, z, top, speed: 52 + Math.random() * 8, tone: FIRE_TONES[Math.floor(Math.random() * FIRE_TONES.length)], sound });
     if (sound) audio.whoosh();
   }
 
@@ -428,11 +430,15 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     into[name] = { add: (...objects) => group.add(...objects) };
   }
   const rides = [createCarousel({ scene: into.park, world }), createFlyers({ scene: into.park, world }), createTeacups({ scene: into.park, world }), createKiddie({ scene: into.park, world }), createLagoon({ scene: into.park, world }), createMine({ scene: into.park, world }), createJungle({ scene: into.park, world, loader, models: MODELS }), createGlider({ scene: into.epcot }), createIce({ scene: into.epcot, world }), createSafari({ scene: into.animal, world, say: (words, seconds) => toast(words, seconds) }), createGlowWing({ scene: into.animal }), createGalaxy({ scene: into.park, world }), createHoney({ scene: into.park, world }), createCosmic({ scene: into.epcot, world }), createGhostManor({ scene: into.park, world }), createKitchen({ scene: into.epcot, world }), createSpaceship({ scene: into.epcot, world, say: (words, seconds) => toast(words, seconds) }), createEverest({ scene: into.animal, world })];
+  // Epcot's lagoon show (a globe, fountains and fireworks at night).
+  const lagoonShow = createLagoonShow({ scene: into.epcot, sparkles });
   const RIDE_PARK = new Map();
   rides.forEach((ride) => RIDE_PARK.set(ride, { glider: 'epcot', ice: 'epcot', cosmic: 'epcot', kitchen: 'epcot', spaceship: 'epcot', safari: 'animal', glowwing: 'animal', everest: 'animal' }[ride.id] || 'park'));
   const stamps = JSON.parse(localStorage.getItem('omft.rides') || '{}');
   const ridesEl = hud.querySelector('.rides');
   const boardEl = hud.querySelector('.board');
+  // A button that only ends something (the lagoon show) is drawn smaller, out of the way of the view.
+  new MutationObserver(() => boardEl.classList.toggle('mini', boardEl.textContent.startsWith('✕'))).observe(boardEl, { childList: true, characterData: true, subtree: true });
   const showStamps = () => {
     const total = Object.values(stamps).reduce((sum, n) => sum + n, 0);
     ridesEl.textContent = String(total);
@@ -541,6 +547,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     audio.sparkle();
     burst(hp.x, hero.height * 0.9, hp.z, 46, { speed: 4.2, size: 0.42, span: 1.2, up: 2.4 });
     launchRocket();
+    if (lagoonShow.active()) lagoonShow.splash(); // more fountains during the lagoon show
   });
 
   // ---- the prize shop: what coins are for ----
@@ -1463,6 +1470,29 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     animal: { box: ANIMAL.box, label: '🚝 To Animal Kingdom', hello: '🚝 Welcome to Animal Kingdom! The safari is up the path to the left.' },
   };
   let travelling = false;
+  // ---- the lagoon show: night, fireworks, music, and a camera looking out over the water ----
+  let lagoonShowOn = false;
+  function startLagoonShow() {
+    if (mode.name !== 'play' || lagoonShow.active()) return;
+    audio.unlock();
+    if (showRestore === null) showRestore = sky.target;
+    sky.target = 1;
+    showSky();
+    showUntil = time + SHOW_SECONDS - 5;
+    nextRocket = time + 4;
+    lagoonShow.start(time);
+    lagoonShowOn = true;
+    audio.setParade(true);
+    debug.shot = { from: [EPCOT.x - 8, 4.5, EPCOT.z - EPCOT.ring - 5], to: [EPCOT.x, 14, EPCOT.z + 6] }; // beside the World Showcase sign, not behind it
+    toast('🌍 The lagoon show! Tap your wand for more fireworks and fountains!', 6);
+  }
+  function endLagoonShow() {
+    if (lagoonShow.active()) lagoonShow.stopNow();
+    lagoonShowOn = false;
+    showUntil = Math.min(showUntil, time);
+    audio.setParade(false);
+    debug.shot = null;
+  }
   const monorailTrip = createMonorailTrip({ ui, family: () => FAMILY, getFace: (id) => faceStore.get(id) });
   const PARK_NAMES = { park: 'the Magic Kingdom', epcot: 'Epcot', animal: 'Animal Kingdom' };
   function travel(to) {
@@ -1484,6 +1514,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   }
   // Places where a big button appears: each ride's gate, the cart, each friend, the photos, the monorail and the story's two.
   const stops = [
+    { x: lagoonShow.stop.x, z: lagoonShow.stop.z, reach: 3.2, label: () => (lagoonShow.active() ? '✕ End the lagoon show' : '🌍 Watch the lagoon show'), go: () => (lagoonShow.active() ? endLagoonShow() : startLagoonShow()), ready: () => activeBounds === EPCOT.box },
     // Each monorail stop has two buttons, one toward each end of its platform: one for each of the other parks.
     ...Object.keys(MONORAIL).flatMap((from) =>
       Object.keys(MONORAIL)
@@ -2144,6 +2175,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     }
 
     world.update(time, dt);
+    lagoonShow.update(dt, time);
+    if (lagoonShowOn && (!lagoonShow.active() || Math.hypot(hero.root.position.x - lagoonShow.stop.x, hero.root.position.z - lagoonShow.stop.z) > 8)) endLagoonShow(); // it finished, or she walked off
     styleUniforms.uTime.value = time;
 
     // ---- camera ----
