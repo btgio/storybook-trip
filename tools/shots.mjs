@@ -141,6 +141,19 @@ if (want('monotrip')) {
   await page.evaluate(() => window.__game.debug.travel('park'));
   await page.waitForTimeout(3500);
 }
+if (want('postcard')) {
+  // The camera: snap one, check the album holds it, and look at the album.
+  await page.waitForTimeout(3000);
+  await page.click('.round.snap');
+  await page.waitForTimeout(2500);
+  console.log('album button:', await page.evaluate(() => { const b = document.querySelector('.pill.album'); return `${getComputedStyle(b).display} ${b.textContent.trim()}`; }));
+  await page.click('.pill.album');
+  await snap('postcard-album', 1200);
+  await page.click('.pc-card');
+  await snap('postcard-big', 1200);
+  await page.click('.postcards .pc-back');
+  await page.click('.postcards .close');
+}
 if (want('map')) {
   await page.evaluate(() => { window.__game.debug.scene.fog.far = 2000; });
   await shot([-11, 250, -36.9], [-11, 0, -37]);

@@ -3,7 +3,7 @@
 // download) puts it. Nothing is sent anywhere by the game itself. The story
 // video is left out because it can be very large; it is chosen again by hand.
 
-import { faceStore, mediaStore, memoryStore } from './faces.js';
+import { faceStore, mediaStore, memoryStore, postcardStore } from './faces.js';
 
 const toText = (blob) =>
   new Promise((resolve, reject) => {
@@ -31,16 +31,18 @@ export async function makeBackup(ids) {
     if (key.startsWith('omft.') && !key.startsWith('omft.face.')) data.settings[key] = localStorage.getItem(key);
   }
   // Everything is read at once rather than one after another.
-  const [faces, voices, photos] = await Promise.all([
+  const [faces, voices, photos, postcards] = await Promise.all([
     Promise.all(ids.map((id) => faceStore.get(id))),
     Promise.all(ids.map((id) => mediaStore.get(`voice:${id}`))),
     memoryStore.get(),
+    postcardStore.get(),
   ]);
   for (let i = 0; i < ids.length; i += 1) {
     if (typeof faces[i] === 'string') data.faces[ids[i]] = faces[i];
     if (voices[i]) data.voices[ids[i]] = await toText(voices[i]);
   }
   data.photos = photos;
+  data.postcards = postcards; // the ones she took with the camera
   return new File([JSON.stringify(data)], `magical-family-trip-backup-${data.made.slice(0, 10)}.json`, { type: 'application/json' });
 }
 
@@ -82,5 +84,6 @@ export async function restoreBackup(file) {
     voices += 1;
   }
   if (Array.isArray(data.photos)) await memoryStore.set(data.photos);
+  if (Array.isArray(data.postcards)) await postcardStore.set(data.postcards);
   return { faces, voices, photos: (data.photos || []).length };
 }

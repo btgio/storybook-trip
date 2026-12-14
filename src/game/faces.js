@@ -263,6 +263,21 @@ export const memoryStore = {
   },
 };
 
+// Postcards she snaps with the camera button: a list of small JPEG pictures, newest last.
+export const postcardStore = {
+  async get() {
+    try {
+      const saved = await tx('readonly', (store) => store.get('postcards'));
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  },
+  async set(list) {
+    await tx('readwrite', (store) => store.put(list, 'postcards'));
+  },
+};
+
 // ---- lining the head up ---------------------------------------------------------
 
 function eggPath(g, size, shape) {

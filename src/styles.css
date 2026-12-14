@@ -1873,3 +1873,69 @@ body {
   from { transform: translateY(0); }
   to { transform: translateY(-0.8vh); }
 }
+
+/* ---- the camera and the postcard album ---- */
+.hud .round.snap {
+  position: absolute;
+  right: calc(16px + env(safe-area-inset-right));
+  top: calc(96px + env(safe-area-inset-top));
+  pointer-events: auto;
+}
+.hud .pill.album {
+  left: auto;
+  right: calc(16px + env(safe-area-inset-right));
+  top: calc(176px + env(safe-area-inset-top));
+  display: none;
+  font-size: 24px;
+  padding: 6px 16px 6px 12px;
+  pointer-events: auto;
+  border: 0;
+  font-family: inherit;
+  color: inherit;
+}
+.hud .pill.album.show { display: flex; }
+.hud .pill.album.pop { animation: pop 0.3s ease-out; }
+.snap-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+}
+.snap-flash.go { animation: snap-flash 0.45s ease-out; }
+@keyframes snap-flash {
+  from { opacity: 0.95; }
+  to { opacity: 0; }
+}
+.postcards .sheet { width: min(900px, 94vw); }
+.pc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+.pc-card {
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  box-shadow: 0 4px 10px rgba(59, 47, 42, 0.25);
+  overflow: hidden;
+  transform: rotate(-1.5deg);
+}
+.pc-card:nth-child(2n) { transform: rotate(1.5deg); }
+.pc-card img { display: block; width: 100%; }
+.pc-big { display: none; text-align: center; }
+.pc-big.show { display: block; }
+.pc-big.show ~ .foot,
+.postcards .pc-big.show + .foot { display: none; }
+.postcards .sheet:has(.pc-big.show) .pc-grid { display: none; }
+.pc-big img {
+  display: block;
+  max-width: 100%;
+  max-height: 62vh;
+  margin: 10px auto 16px;
+  border-radius: 8px;
+  box-shadow: 0 6px 16px rgba(59, 47, 42, 0.3);
+}

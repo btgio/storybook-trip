@@ -301,3 +301,7 @@ From the brief's Epcot list (build 51, `rides/kitchen.js`). The way in is on the
 ## D-054 The monorail trip
 
 The monorail between parks (build 52, `monorail-trip.js`) is now a short picture-book scene instead of a plain fade, as the brief's Park Hopper asked: a blue-and-white two-car train glides in along its beam past palms and clouds, pauses, and glides out, with the family at the windows (Marella and Nae Nae in front, Mama and Papa behind: their own cut-out photo faces when they have them, a coloured circle with a letter if not) and a sign, "Next stop: Epcot!". About 2.6 seconds; the family is moved while the train is on screen. Check: `tools/shots.mjs monotrip`.
+
+## D-055 The camera and postcard album
+
+From the brief's Scrapbook Camera (build 53, `postcards.js`). A 📷 button under the top-right row snaps the 3D picture on screen (not the buttons) as a postcard: a white border, the place written underneath (the ride's name while riding, otherwise the park), a little star stamp, a double click and a white flash. Postcards go into her album, the 🖼️ pill under the camera (shown once there is one): a grid of tilted postcards, tap one to see it big. The newest 40 are kept, in this iPad's private storage with the faces (`postcardStore`), and they are in the backup file. Nothing leaves the iPad. Checks: `tools/shots.mjs postcard`, and `taps` (40 buttons, all reachable).

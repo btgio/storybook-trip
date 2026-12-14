@@ -47,6 +47,7 @@ import { styleScene, styleUniforms } from './style.js';
 import { createVoices } from './voices.js';
 import { loadSlot } from './slots.js';
 import { createMonorailTrip } from './monorail-trip.js';
+import { createPostcards } from './postcards.js';
 import { ANIMAL, EPCOT, HOME, MONORAIL, SHIP, onShip } from './layout.js';
 import { BALL } from './epcot.js';
 import { clamp, lerp, smooth, turnToward } from './util.js';
@@ -371,6 +372,21 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     <button class="wand" aria-label="Magic wand"><span>✨</span></button>
     <div class="toast"></div>`;
   ui.appendChild(hud);
+  // The camera button and the postcard album. Where she is goes on the postcard.
+  const postcards = createPostcards({
+    ui,
+    hud,
+    renderer,
+    audio,
+    toast: (words, seconds) => toast(words, seconds),
+    where: () => {
+      if (riding.ride) return riding.ride.name;
+      if (activeBounds === EPCOT.box) return 'Epcot';
+      if (activeBounds === ANIMAL.box) return 'Animal Kingdom';
+      if (activeBounds === BOUNDS) return 'Magic Kingdom';
+      return 'Our Magical Family Trip';
+    },
+  });
   const countEl = hud.querySelector('.count');
   const toastEl = hud.querySelector('.toast');
   const muteEl = hud.querySelector('.mute');
@@ -2176,6 +2192,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     if (running) {
       update(dt);
       looks.render();
+      postcards.afterRender();
     }
     requestAnimationFrame(frame);
   }
