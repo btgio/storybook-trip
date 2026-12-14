@@ -167,7 +167,7 @@ export function createDinosaur({ scene, world, loader, models }) {
     add(new THREE.CylinderGeometry(0.5, 0.8, 12, 8), flat('#5a3a2a'), x, 6, z);
     add(new THREE.SphereGeometry(3.6, 10, 8), flat('#2f7a4a'), x, 13, z).scale.y = 0.5;
     const fern = add(new THREE.ConeGeometry(1.2, 2, 7), flat(['#5fe0a0', '#5fd0ff', '#b8f08a'][i % 3], { emissive: ['#2a8a5a', '#2a7aa0', '#6a9a3a'][i % 3], emissiveIntensity: 0.8 }), x + 2, 1, z + (i < 11 ? 2.5 : -2.5));
-    fern.rotation.x = Math.PI;
+    fern.scale.y = 0.8;
   }
   // The canal: a ribbon of bright blue water along the path.
   const curve = new THREE.CatmullRomCurve3(PATH.map(([x, z]) => new THREE.Vector3(R.x + x, R.y + 0.12, R.z + z)), true, 'catmullrom', 0.5);
