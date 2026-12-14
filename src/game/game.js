@@ -46,6 +46,7 @@ import { createShop } from './shop.js';
 import { styleScene, styleUniforms } from './style.js';
 import { createVoices } from './voices.js';
 import { loadSlot } from './slots.js';
+import { createMonorailTrip } from './monorail-trip.js';
 import { ANIMAL, EPCOT, HOME, MONORAIL, SHIP, onShip } from './layout.js';
 import { BALL } from './epcot.js';
 import { clamp, lerp, smooth, turnToward } from './util.js';
@@ -1423,22 +1424,24 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     animal: { box: ANIMAL.box, label: '🚝 To Animal Kingdom', hello: '🚝 Welcome to Animal Kingdom! The safari is up the path to the left.' },
   };
   let travelling = false;
+  const monorailTrip = createMonorailTrip({ ui, family: () => FAMILY, getFace: (id) => faceStore.get(id) });
+  const PARK_NAMES = { park: 'the Magic Kingdom', epcot: 'Epcot', animal: 'Animal Kingdom' };
   function travel(to) {
     if (travelling || !MONORAIL[to]) return;
     travelling = true;
     if (rider.on) hopOff();
     audio.whoosh();
-    travelFade.classList.add('on');
-    setTimeout(() => {
-      const { arrive } = MONORAIL[to];
-      activeBounds = PARKS[to].box;
-      teleport(arrive.x, arrive.z, arrive.yaw);
-      toast(PARKS[to].hello, 5);
-      setTimeout(() => {
-        travelFade.classList.remove('on');
+    audio.bell();
+    monorailTrip
+      .play(`🚝 Next stop: ${PARK_NAMES[to]}!`, () => {
+        const { arrive } = MONORAIL[to];
+        activeBounds = PARKS[to].box;
+        teleport(arrive.x, arrive.z, arrive.yaw);
+      })
+      .then(() => {
+        toast(PARKS[to].hello, 5);
         travelling = false;
-      }, 450);
-    }, 700);
+      });
   }
   // Places where a big button appears: each ride's gate, the cart, each friend, the photos, the monorail and the story's two.
   const stops = [

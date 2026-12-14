@@ -132,6 +132,15 @@ if (process.env.FROM && want('at')) {
   await shot(process.env.FROM.split(',').map(Number), process.env.TO.split(',').map(Number));
   await snap(process.env.NAME || 'at', 2500);
 }
+if (want('monotrip')) {
+  // The monorail trip between parks: the scene part-way, then where she ends up.
+  await page.evaluate(() => window.__game.debug.travel('epcot'));
+  for (const [i, wait] of [[1, 700], [2, 1200], [3, 1500]]) await snap(`monotrip${i}`, wait);
+  await page.waitForTimeout(2600);
+  console.log('after the trip:', await page.evaluate(() => { const p = window.__game.debug.hero.root.position; return `${p.x.toFixed(1)}, ${p.z.toFixed(1)}`; }), '| scene still open:', await page.evaluate(() => document.querySelector('.mono-trip').classList.contains('open')));
+  await page.evaluate(() => window.__game.debug.travel('park'));
+  await page.waitForTimeout(3500);
+}
 if (want('map')) {
   await page.evaluate(() => { window.__game.debug.scene.fog.far = 2000; });
   await shot([-11, 250, -36.9], [-11, 0, -37]);
