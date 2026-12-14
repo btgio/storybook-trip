@@ -49,7 +49,7 @@ import { createVoices } from './voices.js';
 import { loadSlot } from './slots.js';
 import { createMonorailTrip } from './monorail-trip.js';
 import { createPostcards } from './postcards.js';
-import { ANIMAL, EPCOT, HOME, MONORAIL, SHIP, onShip } from './layout.js';
+import { ANIMAL, EPCOT, HOME, MONORAIL, SHIP, onShip, roundLagoon } from './layout.js';
 import { BALL } from './epcot.js';
 import { clamp, lerp, smooth, turnToward } from './util.js';
 import { BOUNDS, CASTLE, PLAZA, buildWorld } from './world.js';
@@ -61,7 +61,7 @@ const FAMILY = [
   { id: 'papa', name: 'Papa', file: 'papa.glb', height: 1.85, color: '#3f9aa0' },
   { id: 'naenae', name: 'Nae Nae', file: 'naenae.glb', height: 0.9, color: '#f58fc0' },
 ];
-// Twelve Star Keys, spread over every land so there is a reason to explore.
+// Star Keys, spread over every land of all three parks so there is a reason to explore.
 // Each is [x, z] or [x, z, height]: some sit on top of things and take a climb or a bounce to reach.
 const KEY_SPOTS = [
   [0, 20], [-21.8, -25.4, 4.2], [14.5, -31, 8.2], // Main Street and the hub
@@ -71,6 +71,14 @@ const KEY_SPOTS = [
   [-12, -88, 8.2], [44, -110], [21.6, -81.2, 5.1], // Fantasyland
   [48.5, -41.5, 8.2], // Tomorrowland
   [onShip(-6.6).x, onShip(-6.6).z, 1.6 * SHIP.scale + 1.3], // the bow of the pirate ship
+  // Epcot (added in build 55; keys are saved by their place in this list, so new ones go on the end)
+  [roundLagoon(195, 33).x, roundLagoon(195, 33).z], // across the lagoon, by The American Adventure
+  [roundLagoon(75, 41).x, roundLagoon(75, 41).z], // between Norway and China
+  [roundLagoon(315, 40).x, roundLagoon(315, 40).z], // between the United Kingdom and Canada
+  // Animal Kingdom
+  [ANIMAL.lands.dino.x + 6, ANIMAL.lands.dino.z + 6], // DinoLand
+  [ANIMAL.lands.glow.x - 5, ANIMAL.lands.glow.z + 7], // Glow-Wing Grove
+  [ANIMAL.lands.africa.x + 7, ANIMAL.lands.africa.z - 3], // Africa
 ];
 // Family who stand in the park instead of following: the grandparents wave
 // by the entrance and Cousin runs the treat cart on the hub.
@@ -322,10 +330,21 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     }
   }
 
+  // Fireworks go up over whichever park she is in: the castle, Epcot's lagoon, or the great rock.
   function launchRocket(sound = true) {
-    const x = CASTLE.x + (Math.random() - 0.5) * 64;
-    const z = CASTLE.z + (Math.random() - 0.5) * 14;
-    rockets.push({ x, y: 14, z, top: 44 + Math.random() * 22, speed: 52 + Math.random() * 8, tone: FIRE_TONES[Math.floor(Math.random() * FIRE_TONES.length)], sound });
+    let x = CASTLE.x + (Math.random() - 0.5) * 64;
+    let z = CASTLE.z + (Math.random() - 0.5) * 14;
+    let y = 14;
+    if (activeBounds === EPCOT.box) {
+      x = EPCOT.x + (Math.random() - 0.5) * 40;
+      z = EPCOT.z + 6 + (Math.random() - 0.5) * 24;
+      y = 1;
+    } else if (activeBounds === ANIMAL.box) {
+      x = ANIMAL.x + (Math.random() - 0.5) * 40;
+      z = ANIMAL.z - 8 + (Math.random() - 0.5) * 14;
+      y = 10;
+    }
+    rockets.push({ x, y, z, top: 40 + Math.random() * 22, speed: 52 + Math.random() * 8, tone: FIRE_TONES[Math.floor(Math.random() * FIRE_TONES.length)], sound });
     if (sound) audio.whoosh();
   }
 
@@ -2049,7 +2068,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
         people.forEach((person) => person.cheer());
         if (found.size === keys.length) {
           audio.fanfare();
-          toast('You found every Star Key! Watch the castle!', 7);
+          toast('You found every Star Key! Watch the sky!', 7);
           sky.target = 1;
           showSky();
           showArmed = true;

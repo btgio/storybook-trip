@@ -127,10 +127,24 @@ if (want('carousel')) {
 }
 // FROM=x,y,z TO=x,y,z NAME=picture (with the name 'at'): one picture from anywhere. NIGHT=1 for night.
 if (process.env.FROM && want('at')) {
+  if (process.env.PARK) { await page.evaluate((to) => window.__game.debug.travel(to), process.env.PARK); await page.waitForTimeout(9000); }
   await page.evaluate(() => { window.__game.debug.scene.fog.far = 2000; });
   if (process.env.NIGHT) await night(1);
   await shot(process.env.FROM.split(',').map(Number), process.env.TO.split(',').map(Number));
+  if (process.env.ROCKETS) for (let i = 0; i < 5; i += 1) await page.evaluate(() => window.__game.debug.rocket());
   await snap(process.env.NAME || 'at', 2500);
+  console.log('draw calls in one frame (all passes):', await page.evaluate(() => new Promise((done) => {
+    const info = window.__game.debug.renderer.info;
+    info.autoReset = false;
+    requestAnimationFrame(() => {
+      info.reset();
+      requestAnimationFrame(() => {
+        const r = info.render;
+        done(`${r.calls} calls, ${r.triangles} triangles`);
+        info.autoReset = true;
+      });
+    });
+  })));
 }
 if (want('monotrip')) {
   // The monorail trip between parks: the scene part-way, then where she ends up.
