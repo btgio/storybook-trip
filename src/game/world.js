@@ -704,6 +704,7 @@ export async function buildWorld(scene, loader, base = './models') {
     // random numbers still drawn, so every other tree stays exactly where it was.)
     if (x > 34 && x < 54 && z > -108 && z < -86) continue;
     if (x > 3 && x < 23 && z > -136 && z < -119) continue; // ...and for Peter Pan's Flight
+    if (x > -38 && x < -18 && z > 14 && z < 31) continue; // ...and for Pirates of the Caribbean
     await put('hex', kind, x, z, scale, turn, 0, { skin: await swaySkin('hex', 'tree_single_A') });
     solid(x, z, 0.5);
   }

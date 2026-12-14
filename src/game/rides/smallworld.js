@@ -142,7 +142,7 @@ export function createSmallWorld({ scene, world }) {
   front.position.set(F.x + 1.5, 0, F.z);
   front.rotation.y = -Math.PI / 2; // facing west, toward Fantasyland
   // The clock's hands keep moving, so they stay out of the merge.
-  mergeInside(front, [hands]);
+  mergeInside(front, [hands], true);
   scene.add(front);
   for (let i = -3; i <= 3; i += 1) world.colliders.push({ x: F.x + 1.5, z: F.z + i * 2, r: 1.4 });
   const gate = { x: F.x - 3.2, z: F.z };

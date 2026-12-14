@@ -124,7 +124,7 @@ export function createPanFlight({ scene, world }) {
   for (const x of [-3.4, 3.4]) box(front, 1.6, 1.8, 0.2, paint('#ffd98a', 0.6), x, 5, 1.55);
   box(front, 2, 3, 0.2, paint('#3f6fb8'), 0, 1.5, 1.55); // the door
   front.position.set(PAN.x, 0, PAN.z);
-  scene.add(mergeInside(front));
+  scene.add(mergeInside(front, [], true));
   for (let i = -2; i <= 2; i += 1) world.colliders.push({ x: PAN.x + i * 2, z: PAN.z, r: 1.6 });
   const gate = { x: PAN.x, z: PAN.z + 4.4 };
   const marker = rideMarker(scene, gate);
