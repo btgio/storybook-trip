@@ -44,6 +44,8 @@ export const EXTRA_PAGES = [
   { id: 'pooh', name: 'Winnie-the-Pooh', icon: '🍯', where: 'By the Honey Pot Ride', note: 'Hello, {name}! Is it time for a little something?' },
   { id: 'mickey', name: 'Steamboat Mickey', icon: '🎵', where: 'On the steamboat by the lake', note: 'Toot toot, {name}! Welcome aboard!' },
   { id: 'minnie', name: 'Steamboat Minnie', icon: '🌼', where: 'On the steamboat by the lake', note: 'Hello, {name}! Come and sing along with us!' },
+  { id: 'pip', name: 'Chef Pip', icon: '🧀', where: 'By the Little Chef Kitchen in Epcot', note: 'Bonjour, {name}! You are the best little chef I know.', paw: true },
+  { id: 'yeti', name: 'The Friendly Yeti', icon: '🐾', where: 'By Expedition Everest in Animal Kingdom', note: 'HELLO, {name}! (That is a yeti hug.)', paw: true },
 ];
 export const PAGES = [...FRIENDS, ...EXTRA_PAGES];
 

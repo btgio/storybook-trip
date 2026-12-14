@@ -207,6 +207,24 @@ if (want('ridemap')) {
   await page.waitForTimeout(3500);
   console.log('at:', await g(() => { const p = window.__game.debug.hero.root.position; return `${p.x.toFixed(1)}, ${p.z.toFixed(1)}`; }), '| button:', await g(() => document.querySelector('.board').textContent.trim()));
 }
+if (want('newfriends')) {
+  // Chef Pip by the kitchen and the yeti by Everest sign the book.
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  for (const [park, id, where] of [['epcot', 'pip', (d) => d.rides.find((r) => r.id === 'kitchen').pip], ['animal', 'yeti', (d) => d.rides.find((r) => r.id === 'everest').yeti]]) {
+    await g((to) => window.__game.debug.travel(to), park);
+    await page.waitForFunction(() => document.querySelector('.mono-trip').classList.contains('open'), null, { timeout: 60000 });
+    await page.waitForFunction(() => !document.querySelector('.mono-trip').classList.contains('open'), null, { timeout: 60000 });
+    await g((fn) => { const d = window.__game.debug; const spot = new Function('d', `return (${fn})(d)`)(d); d.hero.root.position.set(spot.x, 0, spot.z); Object.assign(d.air, { y: 0, vy: 0, grounded: true }); }, where.toString());
+    await page.waitForTimeout(2500);
+    const before = await g(() => document.querySelector('.board').textContent.trim());
+    await page.click('.board', { force: true });
+    await page.waitForTimeout(1200);
+    const card = await g(() => document.querySelector('.panel.autograph.open .who')?.textContent || 'no card');
+    console.log(`${id}: "${before}" -> ${card}`);
+    await snap(`newfriend-${id}`, 300);
+    await g(() => document.querySelectorAll('.panel.open .close').forEach((b) => b.click()));
+  }
+}
 if (want('map')) {
   await page.evaluate(() => { window.__game.debug.scene.fog.far = 2000; });
   await shot([-11, 250, -36.9], [-11, 0, -37]);

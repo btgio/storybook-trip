@@ -1200,6 +1200,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   // ---- Pooh by the Honey Pot Ride, and Mickey on his steamboat (both from the public domain: D-049) ----
   const steamboat = createSteamboat({ scene: into.park, colliders: world.colliders });
   const honeyRide = rides.find((ride) => ride.id === 'honey');
+  const kitchenRide = rides.find((ride) => ride.id === 'kitchen');
+  const everestRide = rides.find((ride) => ride.id === 'everest');
   const POOH_LINES = ['Oh, bother! There is honey on my nose.', 'Piglet says hello too!', 'Is it time for a little something?', 'Shall we go and look for honey?'];
   function meetStoryFriend(id) {
     if (mode.name !== 'play') return;
@@ -1207,11 +1209,20 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     if (id === 'pooh') {
       honeyRide.greetPooh();
       audio.boing();
+    } else if (id === 'pip') {
+      kitchenRide.greetPip();
+      audio.giggle();
+    } else if (id === 'yeti') {
+      everestRide.greetYeti(audio);
     } else {
       steamboat.greet(audio);
     }
     if (autograph(id)) return;
     people.forEach((person) => person.cheer());
+    if (id === 'pip' || id === 'yeti') {
+      toast(id === 'pip' ? '🧀 "Bonjour! Shall we cook something yummy?"' : '🐾 The yeti gives you a big, soft, snowy hug!', 4);
+      return;
+    }
     toast(id === 'pooh' ? `🍯 "${POOH_LINES[Math.floor(Math.random() * POOH_LINES.length)]}"` : '🎵 Steamboat Mickey and Minnie whistle a happy tune!', 4);
   }
 
@@ -1570,6 +1581,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     ...story.stops(),
     ...finale.stops(),
     ...snowmen.stops(foundSnowman),
+    { x: kitchenRide.pip.x, z: kitchenRide.pip.z, reach: 2.2, label: () => (book.has('pip') ? '🧀 Wave to Chef Pip' : '✍️ Meet Chef Pip'), go: () => meetStoryFriend('pip') },
+    { x: everestRide.yeti.x, z: everestRide.yeti.z, reach: 3, label: () => (book.has('yeti') ? '🐾 Hug the yeti' : '✍️ Meet the Friendly Yeti'), go: () => meetStoryFriend('yeti') },
     { x: honeyRide.pooh.x, z: honeyRide.pooh.z, reach: 2.6, label: () => (book.has('pooh') ? '🍯 Hug Winnie-the-Pooh' : '✍️ Meet Winnie-the-Pooh'), go: () => meetStoryFriend('pooh') },
     { x: steamboat.stop.x, z: steamboat.stop.z, reach: 3.2, label: () => (!book.has('mickey') ? '✍️ Meet Steamboat Mickey' : !book.has('minnie') ? '✍️ Meet Steamboat Minnie' : '🎵 Wave to Mickey and Minnie'), go: () => meetStoryFriend(book.has('mickey') && !book.has('minnie') ? 'minnie' : 'mickey') },
     { x: FLY_HOME.x, z: FLY_HOME.z, reach: 3, label: '✈️ Fly home to see Anya and Peepaw', go: () => finale.begin(), ready: () => !finale.isOn() && activeBounds === BOUNDS },

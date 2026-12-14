@@ -374,6 +374,16 @@ export function createEverest({ scene, world }) {
   const SEATS = [[0, 0.4], [1, 0.42], [1, -0.42], [0, -0.4]];
 
   return {
+    // The yeti, for the autograph book: a spot on the ground in front of him (on the outside).
+    yeti: (() => {
+      const out = new THREE.Vector2(yeti.position.x - EVEREST.x, yeti.position.z - EVEREST.z).normalize();
+      return { x: yeti.position.x + out.x * 3, z: yeti.position.z + out.y * 3 };
+    })(),
+    greetYeti(audio) {
+      yetiState.happy = 2.5;
+      audio.roar();
+      setTimeout(() => audio.giggle(), 450);
+    },
     id: 'everest',
     name: 'Expedition Everest',
     icon: '🏔️',

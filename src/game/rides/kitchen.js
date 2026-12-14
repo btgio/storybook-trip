@@ -176,6 +176,7 @@ export function createKitchen({ scene, world }) {
   barrel.castShadow = true;
   scene.add(greeter, barrel);
   world.colliders.push({ x: greeter.position.x, z: greeter.position.z, r: 0.6 });
+  let pipHappy = 0;
 
   // ---- the giant kitchen (drawn only while the ride is on) ----
   const inside = new THREE.Group();
@@ -482,10 +483,16 @@ export function createKitchen({ scene, world }) {
     pick: keeper.pick,
     reward: () => keeper.reward(state.points, state.possible),
 
-    idle(time, riding) {
+    // Chef Pip on his barrel, for the autograph book.
+    pip: { x: greeter.position.x + 1.2, z: greeter.position.z },
+    greetPip() {
+      pipHappy = 2;
+    },
+    idle(time, riding, dt) {
       marker.idle(time, riding);
-      greeter.rotation.y = Math.PI / 2 - 0.4 + Math.sin(time * 1.3) * 0.25;
-      greeter.position.y = 0.9 + Math.abs(Math.sin(time * 2.6)) * 0.08;
+      pipHappy = Math.max(0, pipHappy - (dt || 0.016));
+      greeter.rotation.y = Math.PI / 2 - 0.4 + Math.sin(time * (pipHappy ? 9 : 1.3)) * (pipHappy ? 0.5 : 0.25);
+      greeter.position.y = 0.9 + Math.abs(Math.sin(time * (pipHappy ? 10 : 2.6))) * (pipHappy ? 0.35 : 0.08);
     },
 
     begin({ people, audio }) {
