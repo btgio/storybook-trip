@@ -38,7 +38,7 @@ const page = await browser.newPage({ viewport: { width: viewWidth, height: viewH
 // Pictures are taken at full quality: this slow software renderer would otherwise trip the automatic lighter setting.
 await page.addInitScript(() => { if (!localStorage.getItem('omft.quality')) localStorage.setItem('omft.quality', 'full'); });
 // OPEN_ALL=1 starts with every level of the two newest rides open, to test one level alone (ONLY_LEVEL=3).
-if (process.env.OPEN_ALL) await page.addInitScript(() => { for (const key of ['omft.mine', 'omft.jungle', 'omft.glider', 'omft.ice', 'omft.safari', 'omft.glowwing', 'omft.galaxy', 'omft.honey', 'omft.cosmic', 'omft.ghost', 'omft.kitchen', 'omft.spaceship', 'omft.everest', 'omft.smallworld', 'omft.pan', 'omft.pirates', 'omft.ranger', 'omft.flume', 'omft.dinosaur', 'omft.testtrack']) if (!localStorage.getItem(key)) localStorage.setItem(key, '{"open":3,"best":[1,1,0],"bonus":false}'); });
+if (process.env.OPEN_ALL) await page.addInitScript(() => { for (const key of ['omft.mine', 'omft.jungle', 'omft.glider', 'omft.ice', 'omft.safari', 'omft.glowwing', 'omft.galaxy', 'omft.honey', 'omft.cosmic', 'omft.ghost', 'omft.kitchen', 'omft.spaceship', 'omft.everest', 'omft.smallworld', 'omft.pan', 'omft.pirates', 'omft.ranger', 'omft.flume', 'omft.dinosaur', 'omft.testtrack', 'omft.glowriver']) if (!localStorage.getItem(key)) localStorage.setItem(key, '{"open":3,"best":[1,1,0],"bonus":false}'); });
 const problems = [];
 page.on('console', (m) => { if (m.type() === 'error' && !/404|MIME/.test(m.text())) problems.push(m.text()); });
 page.on('response', (r) => { if (r.status() === 404 && /vendor/.test(r.url())) console.log('vendor 404:', r.url()); });
@@ -891,6 +891,7 @@ for (const [index, name, key, views] of [
   [11, 'galaxy', 'omft.galaxy', [[[78, 42, -40], [78, 0, -70]], [[54, 4, -57], [68, 2, -64]]]],
   [12, 'honey', 'omft.honey', [[[27, 34, -92], [27, 0, -62]], [[27, 4.5, -88], [26, 2, -76]]]],
   [13, 'cosmic', 'omft.cosmic', [[[58, 60, 318], [58, 4, 372]], [[10, 5, 384], [34, 4, 376]]]],
+  [25, 'glowriver', 'omft.glowriver', [[[-474, 6, 166], [-462, 3, 182]]]],
   [24, 'testtrack', 'omft.testtrack', [[[-30, 5, 362], [-46, 4, 370]]]],
   [23, 'dinosaur', 'omft.dinosaur', [[[-378, 6, 160], [-360, 3, 170]]]],
   [22, 'flume', 'omft.flume', [[[-76, 6, -40], [-86, 3, -24]]]],
@@ -907,7 +908,7 @@ for (const [index, name, key, views] of [
   const g = (fn, arg) => page.evaluate(fn, arg);
   if ((index >= 7 && index <= 10) || (index >= 13 && index !== 14 && index !== 18 && index !== 19 && index !== 20 && index !== 21 && index !== 22)) {
     // These two are in Epcot: take the monorail first.
-    await g((to) => window.__game.debug.travel(to), (index >= 9 && index <= 10) || index === 17 || index === 23 ? 'animal' : 'epcot');
+    await g((to) => window.__game.debug.travel(to), (index >= 9 && index <= 10) || index === 17 || index === 23 || index === 25 ? 'animal' : 'epcot');
     await page.waitForFunction(() => document.querySelector('.mono-trip').classList.contains('open'), null, { timeout: 60000 });
     await page.waitForFunction(() => !document.querySelector('.mono-trip').classList.contains('open'), null, { timeout: 60000 });
     await page.waitForTimeout(1500);

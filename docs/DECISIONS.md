@@ -367,3 +367,7 @@ Build 67, `rides/dinosaur.js` (the small world's shape, by way of the pirates ri
 ## D-070 Test Track
 
 Build 69, `rides/testtrack.js` (from the kitchen ride's shape). A sleek silver building with a blue neon stripe and a loop of test road sweeping out of its roof, west of Epcot's entrance (-46, 370), facing the plaza. Inside, behind the soft fade, a shiny red test car with a blue stripe drives round a dark testing hall with neon strips, tyre stacks and a test rig, on a three-lane road: steer to gather blue design stars (1 point); orange cones bounce out of the way with a boing, never a penalty. At the start of each lap, on the long straight, the car does its speed test: almost twice as fast, with a whoosh. The real ride's name as plain text. Levels: Test Drive, Twisty Course, Speed Test. Saved under `omft.testtrack`. Checks: no input bronze; perfect play gold.
+
+## D-071 Glow River Journey
+
+Build 70, `rides/glowriver.js` (the small world's shape). A mossy cave mouth with glowing mushrooms at the edge of Glow-Wing Grove (-462, 182; Animal Kingdom's trees keep clear). Inside, behind the soft fade, a reed boat drifts along a dark blue river through a night forest of giant glowing mushrooms, past six clusters of great flowers that glow dimly until you tap the wand, when they open wide, glow bright and sing a few soft notes (2 points); lean for drifting glow-seeds (1). Our own forest and name: no film characters. Levels: Firefly Drift, Blooming Night, Glowing Forest. Saved under `omft.glowriver`. Checks: no input bronze; perfect play gold.
