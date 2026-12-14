@@ -488,8 +488,9 @@ export function createGhostManor({ scene, world }) {
         const k = Math.min(1, (t - peeker.since) / 0.8);
         ghost.position.set(at.x, 0.3 + k * 1.2 + Math.sin(t * 3 + peeker.s) * 0.12, at.z);
         ghost.userData.sheet.opacity = 0.92 * k;
-        ghost.lookAt(cars[0].position.x, ghost.position.y, cars[0].position.z);
-        ghost.rotation.z = Math.sin(t * 4) * 0.15; // a shy little sway
+        // Facing the carriages, with a shy little sway. (Set as plain angles: lookAt can give an
+        // upside-down set of angles that a sway would then turn over.)
+        ghost.rotation.set(0, Math.atan2(cars[0].position.x - at.x, cars[0].position.z - at.z), Math.sin(t * 4) * 0.15);
         if (gap > -3 && gap < 5 && (!target || gap < target.gap)) target = { peeker, gap };
         if (wave && gap > -3.5 && gap < 5.5) {
           peeker.state = 'trick';

@@ -7,6 +7,7 @@
 // public-domain kit trees.
 
 import * as THREE from 'three';
+import { EVEREST } from './rides/everest.js';
 import { monorailStop } from './epcot.js';
 import { ANIMAL, MONORAIL, SAFARI } from './layout.js';
 import { nameArch } from './shapes.js';
@@ -262,6 +263,7 @@ export async function buildAnimal(tools) {
     if (Math.hypot(x - SAFARI.x, z - SAFARI.z) < 36) return false;
     if (Math.abs(x - ANIMAL.plaza.x) < 22 && z > ANIMAL.plaza.z + 4) return false; // the way in and the stop
     for (const land of Object.values(ANIMAL.lands)) if (Math.hypot(x - land.x, z - land.z) < land.r + 22) return false;
+    if (Math.hypot(x - EVEREST.x, z - EVEREST.z) < 30) return false; // the mountain coaster
     return true;
   };
   for (let i = 0; i < 90; i += 1) {
@@ -274,7 +276,7 @@ export async function buildAnimal(tools) {
     solid(x, z, 1);
   }
   // Clumps of trees in the gaps between the lands.
-  for (const [dx, dz] of [[0, -40], [14, -34], [-12, -46], [44, -22], [52, -6], [34, -38], [26, 62], [-26, 62], [-64, 6], [-70, 22]]) {
+  for (const [dx, dz] of [[0, -40], [-12, -46], [44, -22], [52, -6], [26, 62], [-26, 62], [-64, 6], [-70, 22]]) { // (two clumps made way for the mountain coaster)
     for (let k = 0; k < 3; k += 1) {
       const x = ANIMAL.x + dx + random.range(-5, 5);
       const z = ANIMAL.z + dz + random.range(-5, 5);
