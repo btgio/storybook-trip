@@ -347,3 +347,7 @@ Build 62, `rides/pirates.js` (the small world's shape). An old stone fort with a
 ## D-065 Chef Pip and the yeti sign the book
 
 Build 63. Two more autograph pages (fifteen in all, both signed with a paw print like Rexy's): Chef Pip on his barrel by the Little Chef Kitchen ("Meet Chef Pip"; he hops and turns when greeted), and the Friendly Yeti beside Expedition Everest ("Meet the Friendly Yeti"; he jumps, waves and gives a friendly roar). Check: `tools/shots.mjs newfriends`.
+
+## D-066 Space Ranger Spin, and tapping on the 3D picture
+
+Build 64, `rides/spaceranger.js`. A silver front with neon trim and a big turning ringed planet at Tomorrowland's east edge (73, 5; random trees there skipped). Inside, behind the soft fade, little two-seat space cars glide along a neon line through a dark room of glowing planets, rockets and friendly round aliens, past floating star targets. A quick tap on the picture zaps the target under the finger (a new kind of input: `game.js` turns a short, still tap on the canvas into `ride.aim(x, y, camera)` for a ride that has `aim`; the ride casts a ray); the wand zaps the nearest target ahead, so it also works with a controller. Lean to spin the car. Our own targets and aliens; no film characters; the real ride's name as plain text. Levels: Training Day (12 targets), Planet Patrol (18), Galaxy Hero (24). Saved under `omft.ranger`. Checks: `shots.mjs ranger` (no input bronze, perfect play gold) and `rangeraim` (a real click on a target raises the score).

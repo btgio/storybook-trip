@@ -38,7 +38,7 @@ const page = await browser.newPage({ viewport: { width: viewWidth, height: viewH
 // Pictures are taken at full quality: this slow software renderer would otherwise trip the automatic lighter setting.
 await page.addInitScript(() => { if (!localStorage.getItem('omft.quality')) localStorage.setItem('omft.quality', 'full'); });
 // OPEN_ALL=1 starts with every level of the two newest rides open, to test one level alone (ONLY_LEVEL=3).
-if (process.env.OPEN_ALL) await page.addInitScript(() => { for (const key of ['omft.mine', 'omft.jungle', 'omft.glider', 'omft.ice', 'omft.safari', 'omft.glowwing', 'omft.galaxy', 'omft.honey', 'omft.cosmic', 'omft.ghost', 'omft.kitchen', 'omft.spaceship', 'omft.everest', 'omft.smallworld', 'omft.pan', 'omft.pirates']) if (!localStorage.getItem(key)) localStorage.setItem(key, '{"open":3,"best":[1,1,0],"bonus":false}'); });
+if (process.env.OPEN_ALL) await page.addInitScript(() => { for (const key of ['omft.mine', 'omft.jungle', 'omft.glider', 'omft.ice', 'omft.safari', 'omft.glowwing', 'omft.galaxy', 'omft.honey', 'omft.cosmic', 'omft.ghost', 'omft.kitchen', 'omft.spaceship', 'omft.everest', 'omft.smallworld', 'omft.pan', 'omft.pirates', 'omft.ranger']) if (!localStorage.getItem(key)) localStorage.setItem(key, '{"open":3,"best":[1,1,0],"bonus":false}'); });
 const problems = [];
 page.on('console', (m) => { if (m.type() === 'error' && !/404|MIME/.test(m.text())) problems.push(m.text()); });
 page.on('response', (r) => { if (r.status() === 404 && /vendor/.test(r.url())) console.log('vendor 404:', r.url()); });
@@ -224,6 +224,53 @@ if (want('newfriends')) {
     await snap(`newfriend-${id}`, 300);
     await g(() => document.querySelectorAll('.panel.open .close').forEach((b) => b.click()));
   }
+}
+if (want('rangeraim')) {
+  // Space Ranger Spin: tap a target on the screen with a real finger-style click, and check the score goes up.
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  await page.waitForTimeout(3000);
+  await g(() => { const d = window.__game.debug; const ride = d.rides.find((r) => r.id === 'ranger'); d.hero.root.position.set(ride.gate.x, 0, ride.gate.z); Object.assign(d.air, { y: 0, vy: 0, grounded: true }); });
+  await page.waitForTimeout(2500);
+  await page.click('.board', { force: true });
+  await page.waitForTimeout(700);
+  await page.click('.levels .tile:nth-child(1)', { force: true });
+  await page.waitForTimeout(6000);
+  let tries = 0;
+  let before = await g(() => document.querySelector('.score').textContent);
+  while (tries < 8) {
+    tries += 1;
+    const spot = await g(() => {
+      const d = window.__game.debug;
+      const camera = d.camera || d.scene.userData.camera;
+      return null;
+    });
+    // Find a visible target and project it to the screen.
+    const at = await g(() => {
+      const d = window.__game.debug;
+      const cam = d.cameraObject;
+      const groups = [];
+      d.scene.traverse((o) => { if (o.type === 'Group' && o.visible && o.children.length === 3 && o.children[0].geometry && o.children[0].geometry.type === 'CylinderGeometry' && o.children[0].geometry.parameters.radiusTop === 0.75) groups.push(o); });
+      for (const group of groups) {
+        let shown = true;
+        for (let p = group; p; p = p.parent) if (!p.visible) shown = false;
+        if (!shown) continue;
+        const v = group.getWorldPosition(group.position.clone()).project(cam);
+        if (v.z < 1 && Math.abs(v.x) < 0.8 && Math.abs(v.y) < 0.8) return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
+      }
+      return null;
+    });
+    if (at) {
+      await page.mouse.click(at[0], at[1]);
+      await page.waitForTimeout(800);
+      const after = await g(() => document.querySelector('.score').textContent);
+      console.log(`tap at ${at.map((v) => Math.round(v)).join(',')}: score ${before} -> ${after}`);
+      if (after !== before) break;
+      before = after;
+    } else {
+      await page.waitForTimeout(1500);
+    }
+  }
+  await snap('ranger-aim', 300);
 }
 if (want('map')) {
   await page.evaluate(() => { window.__game.debug.scene.fog.far = 2000; });
@@ -823,6 +870,7 @@ for (const [index, name, key, views] of [
   [11, 'galaxy', 'omft.galaxy', [[[78, 42, -40], [78, 0, -70]], [[54, 4, -57], [68, 2, -64]]]],
   [12, 'honey', 'omft.honey', [[[27, 34, -92], [27, 0, -62]], [[27, 4.5, -88], [26, 2, -76]]]],
   [13, 'cosmic', 'omft.cosmic', [[[58, 60, 318], [58, 4, 372]], [[10, 5, 384], [34, 4, 376]]]],
+  [21, 'ranger', 'omft.ranger', [[[80, 22, 30], [72, 2, 4]]]],
   [20, 'pirates', 'omft.pirates', [[[-27, 4, 6], [-27, 4, 22]]]],
   [19, 'pan', 'omft.pan', [[[13, 5, -112], [13, 5, -129]]]],
   [18, 'smallworld', 'omft.smallworld', [[[30, 6, -98], [46, 6, -98]], [[34, 22, -74], [44, 2, -98]]]],
@@ -833,7 +881,7 @@ for (const [index, name, key, views] of [
 ]) {
   if (!want(name)) continue;
   const g = (fn, arg) => page.evaluate(fn, arg);
-  if ((index >= 7 && index <= 10) || (index >= 13 && index !== 14 && index !== 18 && index !== 19 && index !== 20)) {
+  if ((index >= 7 && index <= 10) || (index >= 13 && index !== 14 && index !== 18 && index !== 19 && index !== 20 && index !== 21)) {
     // These two are in Epcot: take the monorail first.
     await g((to) => window.__game.debug.travel(to), (index >= 9 && index <= 10) || index === 17 ? 'animal' : 'epcot');
     await page.waitForFunction(() => document.querySelector('.mono-trip').classList.contains('open'), null, { timeout: 60000 });
