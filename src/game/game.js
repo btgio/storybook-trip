@@ -20,7 +20,7 @@ import { createPet } from './pet.js';
 import { createPrologue } from './prologue.js';
 import { createRaptors } from './raptors.js';
 import { makeBackup, restoreBackup, saveFile } from './backup.js';
-import { QUESTS, createBook, createFriends } from './friends.js';
+import { QUESTS, createBook, createFriends, PAGES } from './friends.js';
 import { buildPlayground } from './playground.js';
 import { createCarousel } from './rides/carousel.js';
 import { createFlyers } from './rides/flyers.js';
@@ -1554,6 +1554,12 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       teleport(x, z, Math.atan2(ride.gate.x - x, ride.gate.z - z));
     };
     const hello = `${ride.icon} Here we are at ${ride.name}! Tap "Ride!" to get on.`;
+    goSomewhere(park, stand, hello);
+  }
+  // Takes the family to `park` and calls `stand` to put them in place (by monorail if it is another park).
+  function goSomewhere(park, stand, hello) {
+    const now = herePark();
+    if (mode.name !== 'play' || riding.ride || travelling || !now) return;
     if (park !== now) {
       travel(park, stand, hello);
       return;
@@ -1571,7 +1577,30 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       }, 300);
     }, 650);
   }
-  createRideMap({ ui, hud, rides, parkOf: (ride) => RIDE_PARK.get(ride), here: herePark, go: goToRide, audio });
+  // Where to find each friend who signs the book, for the ride map's Friends tab.
+  const parkAt = (x, z) => (z > 300 ? 'epcot' : x < -300 ? 'animal' : 'park');
+  function friendSpots() {
+    const spots = [];
+    const page = (id) => PAGES.find((p) => p.id === id) || { name: id, icon: '✍️' };
+    const add = (id, x, z, yaw = 0) => spots.push({ id, icon: page(id).icon, name: page(id).name, signed: book.has(id), go: () => goSomewhere(parkAt(x, z), () => teleport(x, z, yaw), `${page(id).icon} ${page(id).name} is right here!`) });
+    const sharky = friends.list.find((friend) => friend.id === 'sharky');
+    for (const friend of friends.list) {
+      // In front of them, facing them (the captain is up on his ship: wait for him on the pier).
+      const spec = friend.id === 'captain' && sharky ? sharky : friend;
+      const x = spec.x + Math.sin(spec.turn || 0) * 2.2;
+      const z = spec.z + Math.cos(spec.turn || 0) * 2.2;
+      add(friend.id, x, z, (spec.turn || 0) + Math.PI);
+    }
+    add('rexy', dinoStop.x, dinoStop.z);
+    add('cousin', CART_STOP.x, CART_STOP.z);
+    add('pooh', honeyRide.pooh.x, honeyRide.pooh.z);
+    add('mickey', steamboat.stop.x, steamboat.stop.z);
+    add('minnie', steamboat.stop.x, steamboat.stop.z);
+    add('pip', kitchenRide.pip.x, kitchenRide.pip.z);
+    add('yeti', everestRide.yeti.x, everestRide.yeti.z);
+    return spots;
+  }
+  createRideMap({ ui, hud, rides, parkOf: (ride) => RIDE_PARK.get(ride), here: herePark, go: goToRide, audio, friends: () => friendSpots() });
   // Places where a big button appears: each ride's gate, the cart, each friend, the photos, the monorail and the story's two.
   const stops = [
     { x: lagoonShow.stop.x, z: lagoonShow.stop.z, reach: 3.2, label: () => (lagoonShow.active() ? '✕ End the lagoon show' : '🌍 Watch the lagoon show'), go: () => (lagoonShow.active() ? endLagoonShow() : startLagoonShow()), ready: () => activeBounds === EPCOT.box },

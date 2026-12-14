@@ -355,3 +355,7 @@ Build 64, `rides/spaceranger.js`. A silver front with neon trim and a big turnin
 ## D-067 Bayou Splash, a log flume
 
 Build 65, `rides/flume.js` (the small world's shape). A wooden mill with a turning water wheel in Frontierland's south-west corner (-86, -24; random trees there skipped), facing the Frontierland square. Inside, behind the soft fade, a hollow-log boat floats through a warm evening bayou of mossy trees, lily pads and fireflies past six families of round, smiling frogs (tap the wand and they hop and sing a tune of our own: 2 points), climbs a long lift hill on a wooden flume, and speeds down a big drop into the pond with a great splash. Lean for fireflies (1 point). An original name: the real ride's character is not used. Levels: Firefly Float, Frog Chorus, Big Splash. Saved under `omft.flume`. Checks: no input, bronze; perfect play, gold. (The boat's slope is set with plain angles in 'YXZ' order, so its turn stays a plain turn: see D-059.)
+
+## D-068 Friends on the ride map
+
+Build 66. The ride map has a fourth tab, "✍️ Friends": everyone who signs the autograph book (fifteen), with a tick for those who have. Tapping one takes the family to stand in front of them, by monorail if needed (Captain Rusty is up on his ship, so the trip goes to the pier beside Sharky). `goSomewhere(park, stand, hello)` in `game.js` now does the travelling for both tabs. Check: `tools/shots.mjs friendmap`.

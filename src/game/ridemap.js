@@ -6,10 +6,11 @@ const PARK_TABS = [
   ['park', '🏰 Magic Kingdom'],
   ['epcot', '🌐 Epcot'],
   ['animal', '🌳 Animal Kingdom'],
+  ['friends', '✍️ Friends'],
 ];
 const MEDALS = ['☆', '🥉', '🥈', '🥇'];
 
-export function createRideMap({ ui, hud, rides, parkOf, here, go, audio }) {
+export function createRideMap({ ui, hud, rides, parkOf, here, go, audio, friends = () => [] }) {
   const button = document.createElement('button');
   button.className = 'round ridemap-open';
   button.setAttribute('aria-label', 'Ride map');
@@ -27,6 +28,22 @@ export function createRideMap({ ui, hud, rides, parkOf, here, go, audio }) {
   function fill() {
     panel.querySelectorAll('.rm-tab').forEach((tab) => tab.classList.toggle('on', tab.dataset.park === showing));
     tiles.textContent = '';
+    if (showing === 'friends') {
+      // Everyone who signs the autograph book: a tick once they have, and a tap to go and find them.
+      for (const friend of friends()) {
+        const tile = document.createElement('button');
+        tile.className = 'rm-tile';
+        tile.innerHTML = `<span class="art">${friend.icon}</span><span class="name"></span><span class="tag">${friend.signed ? '✅' : '✍️'}</span>`;
+        tile.querySelector('.name').textContent = friend.name;
+        tile.addEventListener('click', () => {
+          panel.classList.remove('open');
+          audio.sparkle();
+          friend.go();
+        });
+        tiles.appendChild(tile);
+      }
+      return;
+    }
     for (const ride of rides) {
       if (parkOf(ride) !== showing) continue;
       const tile = document.createElement('button');

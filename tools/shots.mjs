@@ -272,6 +272,27 @@ if (want('rangeraim')) {
   }
   await snap('ranger-aim', 300);
 }
+if (want('friendmap')) {
+  // The ride map's Friends tab: go and find Ingrid the Viking in Epcot, then Sharky here.
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  await page.waitForTimeout(3000);
+  await page.click('.ridemap-open');
+  await page.click('.rm-tab[data-park="friends"]');
+  await snap('friendmap', 1000);
+  console.log('friends listed:', await g(() => document.querySelectorAll('.rm-tile').length));
+  await page.locator('.rm-tile', { hasText: 'Ingrid' }).click();
+  await page.waitForFunction(() => document.querySelector('.mono-trip').classList.contains('open'), null, { timeout: 60000 });
+  await page.waitForFunction(() => !document.querySelector('.mono-trip').classList.contains('open'), null, { timeout: 60000 });
+  await page.waitForTimeout(2500);
+  console.log('by Ingrid:', await g(() => document.querySelector('.board').textContent.trim()));
+  await page.click('.ridemap-open');
+  await page.click('.rm-tab[data-park="friends"]');
+  await page.locator('.rm-tile', { hasText: 'Yeti' }).click();
+  await page.waitForFunction(() => document.querySelector('.mono-trip').classList.contains('open'), null, { timeout: 60000 });
+  await page.waitForFunction(() => !document.querySelector('.mono-trip').classList.contains('open'), null, { timeout: 60000 });
+  await page.waitForTimeout(2500);
+  console.log('by the yeti:', await g(() => document.querySelector('.board').textContent.trim()));
+}
 if (want('map')) {
   await page.evaluate(() => { window.__game.debug.scene.fog.far = 2000; });
   await shot([-11, 250, -36.9], [-11, 0, -37]);
