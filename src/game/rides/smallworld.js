@@ -374,7 +374,7 @@ export function createSmallWorld({ scene, world }) {
   return {
     id: 'smallworld',
     name: "it's a small world",
-    icon: '🌍',
+    icon: '⛵',
     gate,
     exit: { x: gate.x - 1.6, z: gate.z, yaw: -Math.PI / 2 },
     teleports: true,

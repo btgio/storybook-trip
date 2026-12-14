@@ -188,6 +188,25 @@ if (want('lagoonshow')) {
   await page.waitForTimeout(1500);
   console.log('after: camera free', await g(() => window.__game.debug.shot === null));
 }
+if (want('ridemap')) {
+  // The ride map: open it, look, and jump to a ride in another park and one in this park.
+  const g = (fn, arg) => page.evaluate(fn, arg);
+  await page.waitForTimeout(3000);
+  await page.click('.ridemap-open');
+  await snap('ridemap', 1200);
+  console.log('tiles here:', await g(() => [...document.querySelectorAll('.rm-tile .name')].map((n) => n.textContent).join(', ')));
+  await page.click('.rm-tab[data-park="epcot"]');
+  await page.locator('.rm-tile', { hasText: 'Kitchen' }).click();
+  await page.waitForFunction(() => document.querySelector('.mono-trip').classList.contains('open'), null, { timeout: 60000 });
+  await page.waitForFunction(() => !document.querySelector('.mono-trip').classList.contains('open'), null, { timeout: 60000 });
+  await page.waitForTimeout(2500);
+  console.log('at:', await g(() => { const p = window.__game.debug.hero.root.position; return `${p.x.toFixed(1)}, ${p.z.toFixed(1)}`; }), '| button:', await g(() => document.querySelector('.board').textContent.trim()));
+  await snap('ridemap-arrived', 300);
+  await page.click('.ridemap-open');
+  await page.locator('.rm-tile', { hasText: 'Spaceship' }).click();
+  await page.waitForTimeout(3500);
+  console.log('at:', await g(() => { const p = window.__game.debug.hero.root.position; return `${p.x.toFixed(1)}, ${p.z.toFixed(1)}`; }), '| button:', await g(() => document.querySelector('.board').textContent.trim()));
+}
 if (want('map')) {
   await page.evaluate(() => { window.__game.debug.scene.fog.far = 2000; });
   await shot([-11, 250, -36.9], [-11, 0, -37]);

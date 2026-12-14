@@ -52,6 +52,7 @@ import { loadSlot } from './slots.js';
 import { createMonorailTrip } from './monorail-trip.js';
 import { createPostcards } from './postcards.js';
 import { SHOW_SECONDS, createLagoonShow } from './lagoon-show.js';
+import { createRideMap } from './ridemap.js';
 import { ANIMAL, EPCOT, HOME, MONORAIL, SHIP, onShip, roundLagoon } from './layout.js';
 import { BALL } from './epcot.js';
 import { clamp, lerp, smooth, turnToward } from './util.js';
@@ -1497,7 +1498,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   }
   const monorailTrip = createMonorailTrip({ ui, family: () => FAMILY, getFace: (id) => faceStore.get(id) });
   const PARK_NAMES = { park: 'the Magic Kingdom', epcot: 'Epcot', animal: 'Animal Kingdom' };
-  function travel(to) {
+  // `place`, if given, puts the family somewhere else in the new park than the monorail stop.
+  function travel(to, place = null, hello = null) {
     if (travelling || !MONORAIL[to]) return;
     travelling = true;
     if (rider.on) hopOff();
@@ -1507,13 +1509,50 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       .play(`🚝 Next stop: ${PARK_NAMES[to]}!`, () => {
         const { arrive } = MONORAIL[to];
         activeBounds = PARKS[to].box;
-        teleport(arrive.x, arrive.z, arrive.yaw);
+        if (place) place();
+        else teleport(arrive.x, arrive.z, arrive.yaw);
       })
       .then(() => {
-        toast(PARKS[to].hello, 5);
+        toast(hello || PARKS[to].hello, 5);
         travelling = false;
       });
   }
+  // ---- the ride map: straight to any ride's entrance ----
+  const herePark = () => (activeBounds === EPCOT.box ? 'epcot' : activeBounds === ANIMAL.box ? 'animal' : activeBounds === BOUNDS ? 'park' : null);
+  function goToRide(ride) {
+    const now = herePark();
+    if (mode.name !== 'play' || riding.ride || travelling || !now) return;
+    const park = RIDE_PARK.get(ride);
+    // Stand a couple of steps from the entrance, facing it.
+    const stand = () => {
+      let dx = ride.exit.x - ride.gate.x;
+      let dz = ride.exit.z - ride.gate.z;
+      const d = Math.hypot(dx, dz) || 1;
+      dx /= d;
+      dz /= d;
+      const x = ride.gate.x + dx * 2.4;
+      const z = ride.gate.z + dz * 2.4;
+      teleport(x, z, Math.atan2(ride.gate.x - x, ride.gate.z - z));
+    };
+    const hello = `${ride.icon} Here we are at ${ride.name}! Tap "Ride!" to get on.`;
+    if (park !== now) {
+      travel(park, stand, hello);
+      return;
+    }
+    travelling = true;
+    if (rider.on) hopOff();
+    audio.whoosh();
+    travelFade.classList.add('on');
+    setTimeout(() => {
+      stand();
+      toast(hello, 4);
+      setTimeout(() => {
+        travelFade.classList.remove('on');
+        travelling = false;
+      }, 300);
+    }, 650);
+  }
+  createRideMap({ ui, hud, rides, parkOf: (ride) => RIDE_PARK.get(ride), here: herePark, go: goToRide, audio });
   // Places where a big button appears: each ride's gate, the cart, each friend, the photos, the monorail and the story's two.
   const stops = [
     { x: lagoonShow.stop.x, z: lagoonShow.stop.z, reach: 3.2, label: () => (lagoonShow.active() ? '✕ End the lagoon show' : '🌍 Watch the lagoon show'), go: () => (lagoonShow.active() ? endLagoonShow() : startLagoonShow()), ready: () => activeBounds === EPCOT.box },
