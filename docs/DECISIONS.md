@@ -371,3 +371,7 @@ Build 69, `rides/testtrack.js` (from the kitchen ride's shape). A sleek silver b
 ## D-071 Glow River Journey
 
 Build 70, `rides/glowriver.js` (the small world's shape). A mossy cave mouth with glowing mushrooms at the edge of Glow-Wing Grove (-462, 182; Animal Kingdom's trees keep clear). Inside, behind the soft fade, a reed boat drifts along a dark blue river through a night forest of giant glowing mushrooms, past six clusters of great flowers that glow dimly until you tap the wand, when they open wide, glow bright and sing a few soft notes (2 points); lean for drifting glow-seeds (1). Our own forest and name: no film characters. Levels: Firefly Drift, Blooming Night, Glowing Forest. Saved under `omft.glowriver`. Checks: no input bronze; perfect play gold.
+
+## D-072 Ride Champion
+
+Build 71. The 🎟 pill now shows how many different rides she has been on out of all of them ("3 / 26"). The first time every ride in all three parks has a stamp, she becomes a Ride Champion: 100 coins, a message, and a fireworks show over the park she is in (once only, `omft.allrides`). Check: `ALMOST_ALL=1 ONLY_LEVEL=1 node tools/shots.mjs ghost`.

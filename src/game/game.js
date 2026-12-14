@@ -450,7 +450,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   new MutationObserver(() => boardEl.classList.toggle('mini', boardEl.textContent.startsWith('✕'))).observe(boardEl, { childList: true, characterData: true, subtree: true });
   const showStamps = () => {
     const total = Object.values(stamps).reduce((sum, n) => sum + n, 0);
-    ridesEl.textContent = String(total);
+    // How many different rides she has been on, out of all of them.
+    const tried = rides.filter((ride) => stamps[ride.id]).length;
+    ridesEl.textContent = `${tried} / ${rides.length}`;
     hud.querySelector('.stamps').style.display = total ? '' : 'none';
   };
   const scoreEl = hud.querySelector('.score');
@@ -1096,9 +1098,22 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     trail.length = 0;
     for (let i = 0; i < 60; i += 1) trail.push({ x: ex - Math.sin(yaw) * i * 0.2, z: ez - Math.cos(yaw) * i * 0.2 });
     view.yaw = yaw;
+    const firstTime = !stamps[ride.id];
     stamps[ride.id] = (stamps[ride.id] || 0) + 1;
     localStorage.setItem('omft.rides', JSON.stringify(stamps));
     showStamps();
+    // Every ride in all three parks: a big prize, once.
+    if (firstTime && rides.every((r) => stamps[r.id]) && !localStorage.getItem('omft.allrides')) {
+      localStorage.setItem('omft.allrides', '1');
+      setTimeout(() => {
+        addCoins(100);
+        toast(`🏆 You rode EVERY ride in all three parks! You are a Ride Champion! +100 coins`, 8);
+        if (showRestore === null) showRestore = sky.target;
+        sky.target = 1;
+        showUntil = time + 20;
+        nextRocket = time + 1.5;
+      }, 2500);
+    }
     audio.fanfare();
     burst(hero.root.position.x, 1.4, hero.root.position.z, 50, { speed: 4.5, size: 0.42, span: 1.2, up: 2.4 });
     setTimeout(() => voices.play(Math.random() < 0.5 ? 'mama' : 'papa', { cooldown: 15 }).then((ok) => ok || voices.play('mama', { cooldown: 15 }).then((again) => again || voices.play('papa', { cooldown: 15 }))), 900);

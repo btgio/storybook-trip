@@ -39,6 +39,8 @@ const page = await browser.newPage({ viewport: { width: viewWidth, height: viewH
 await page.addInitScript(() => { if (!localStorage.getItem('omft.quality')) localStorage.setItem('omft.quality', 'full'); });
 // OPEN_ALL=1 starts with every level of the two newest rides open, to test one level alone (ONLY_LEVEL=3).
 if (process.env.OPEN_ALL) await page.addInitScript(() => { for (const key of ['omft.mine', 'omft.jungle', 'omft.glider', 'omft.ice', 'omft.safari', 'omft.glowwing', 'omft.galaxy', 'omft.honey', 'omft.cosmic', 'omft.ghost', 'omft.kitchen', 'omft.spaceship', 'omft.everest', 'omft.smallworld', 'omft.pan', 'omft.pirates', 'omft.ranger', 'omft.flume', 'omft.dinosaur', 'omft.testtrack', 'omft.glowriver']) if (!localStorage.getItem(key)) localStorage.setItem(key, '{"open":3,"best":[1,1,0],"bonus":false}'); });
+// ALMOST_ALL=1: every ride already ridden but the Friendly Ghost Manor (to test the all-rides prize).
+if (process.env.ALMOST_ALL) await page.addInitScript(() => { const ids = ['carousel', 'flyers', 'teacups', 'kiddie', 'lagoon', 'mine', 'jungle', 'glider', 'ice', 'safari', 'glowwing', 'galaxy', 'honey', 'cosmic', 'kitchen', 'spaceship', 'everest', 'smallworld', 'pan', 'pirates', 'ranger', 'flume', 'dinosaur', 'testtrack', 'glowriver']; localStorage.setItem('omft.rides', JSON.stringify(Object.fromEntries(ids.map((id) => [id, 1])))); });
 const problems = [];
 page.on('console', (m) => { if (m.type() === 'error' && !/404|MIME/.test(m.text())) problems.push(m.text()); });
 page.on('response', (r) => { if (r.status() === 404 && /vendor/.test(r.url())) console.log('vendor 404:', r.url()); });
@@ -938,6 +940,7 @@ for (const [index, name, key, views] of [
     await g(() => { window.__game.debug.speed = 1; });
     await page.waitForTimeout(900);
     if (level === 2) await page.screenshot({ path: `clips/shot-${name}-medal.jpg`, type: 'jpeg', quality: 88 });
+    if (process.env.ALMOST_ALL) { await page.waitForTimeout(4000); console.log('after the last new ride:', await g(() => document.querySelector('.toast').textContent), '| pill:', await g(() => document.querySelector('.stamps .rides').textContent)); }
     console.log(`${name} level ${level}${auto ? ' (perfect play)' : ' (no input)'}:`, await g(() => [document.querySelector('.medal h2').textContent, document.querySelector('.medal .line').textContent, document.querySelector('.medal .extra').textContent].join(' | ')), '| saved', await g((k) => localStorage.getItem(k), key));
     await page.click('.medal .close', { force: true });
   }
