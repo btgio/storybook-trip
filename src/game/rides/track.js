@@ -9,7 +9,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 // points: [[x, y, z], ...] round the loop. Returns
 //   { length, frame(s, out), group }
 // frame fills out = { position, forward, right } for a spot s metres along.
-export function buildTrack(scene, points, { rail = '#e8475c', tie = '#8a5a3a', post = '#fff3dc', gauge = 0.5 } = {}) {
+export function buildTrack(scene, points, { rail = '#e8475c', tie = '#8a5a3a', post = '#fff3dc', gauge = 0.5, ground = 0, posts: withPosts = true } = {}) {
   const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)), true, 'catmullrom', 0.5);
   curve.arcLengthDivisions = 600;
   const length = curve.getLength();
@@ -60,15 +60,15 @@ export function buildTrack(scene, points, { rail = '#e8475c', tie = '#8a5a3a', p
   const postSpots = [];
   for (let s = 0; s < length; s += 3.2) {
     frame(s, f);
-    if (f.position.y > 0.7) postSpots.push(f.position.clone());
+    if (withPosts && f.position.y > ground + 0.7) postSpots.push(f.position.clone());
   }
   const postGeo = new THREE.CylinderGeometry(0.11, 0.14, 1, 8);
   postGeo.translate(0, 0.5, 0);
   const posts = new THREE.InstancedMesh(postGeo, new THREE.MeshLambertMaterial({ color: post }), Math.max(1, postSpots.length));
   dummy.quaternion.identity();
   postSpots.forEach((spot, i) => {
-    dummy.position.set(spot.x, 0, spot.z);
-    dummy.scale.set(1, spot.y - 0.14, 1);
+    dummy.position.set(spot.x, ground, spot.z);
+    dummy.scale.set(1, spot.y - ground - 0.14, 1);
     dummy.updateMatrix();
     posts.setMatrixAt(i, dummy.matrix);
   });
