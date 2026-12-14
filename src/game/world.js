@@ -706,6 +706,7 @@ export async function buildWorld(scene, loader, base = './models') {
     if (x > 3 && x < 23 && z > -136 && z < -119) continue; // ...and for Peter Pan's Flight
     if (x > -38 && x < -18 && z > 14 && z < 31) continue; // ...and for Pirates of the Caribbean
     if (x > 64 && x < 80 && z > -4 && z < 14) continue; // ...and for Space Ranger Spin
+    if (x > -96 && x < -75 && z > -32 && z < -16) continue; // ...and for Bayou Splash
     await put('hex', kind, x, z, scale, turn, 0, { skin: await swaySkin('hex', 'tree_single_A') });
     solid(x, z, 0.5);
   }
