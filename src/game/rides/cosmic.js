@@ -172,7 +172,7 @@ export function createCosmic({ scene, world }) {
   scene.add(haze);
   // The dark of space: a great dome and floor that close round the whole track for the ride,
   // so nothing of the park shows (the real ride is indoors, in the dark).
-  const SPACE = { x: 59.5, z: 372, r: 38 };
+  const SPACE = { x: 57, z: 370, r: 38 }; // set a little north-west, to clear the ice boats' tall crystals
   const space = new THREE.Group();
   const dark = new THREE.MeshBasicMaterial({ color: '#070a1f', side: THREE.BackSide, fog: false });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(SPACE.r, 32, 20), dark);
