@@ -255,3 +255,13 @@ The twelfth ride, in Tomorrowland (`rides/galaxy.js`): rocket cars on a glowing 
 - **Only the park she is in**: everything a ride builds goes into a group for its park (`parkGroups` in `game.js`); the other parks' groups are hidden and their rides are not updated.
 - **One material for plain colours** (`bake.js`): a plain painted part (one flat colour, not see-through, not glowing) has its colour written into the mesh and shares one of two materials, so many colours merge into one thing to draw. Always on for the still world; opt-in (`mergeInside(root, [], true)`) for moving things, because anything repainted later (the coaster's golden train) must keep its own material.
 - **Measured** at the entrance: 717 draw calls before the honey ride, 754 with it, 694 after the two changes above. A count of what is in the scene (`tools/shots.mjs drawcount`) shows no single heavy thing: the work is spread over several hundred small ones.
+
+## D-048 Cosmic Rewind, after her favourite ride
+
+Mark said (Dec 13) that her favourite ride on the trip was Epcot's space coaster and asked for a ride like it. `rides/cosmic.js` is the fourteenth ride, on the east side of Epcot's way in (where the real one stands, on the left as you walk in).
+
+- **What it keeps of the real ride**: the launch backwards (the cars face backwards for the first 46 m while the camera, behind them, sees everyone's faces), round cars that spin to face things, the dark of space (a dome and floor close over the whole track for the ride, so none of the park shows), planets, and upbeat music throughout (the game's own tune with drums).
+- **How it plays**: push the stick left or right and the cars turn a quarter turn that way; a star crystal out to the side is collected only while the cars face it. Rings hang over the track: a wand tap inside one gives two points, a burst of speed and one whole spin. Three levels with medals; no input still finishes with bronze.
+- **What it leaves out, on purpose**: every character, ship, place name and song from the film the real ride is themed to. Only the ride's own name, "Cosmic Rewind", appears, as plain text on its sign. The cars are plain saucers with a glowing rim; the planets are a ringed giant, a blue-green world, a moon and a small violet one.
+- The planets and track are a landmark by day; the dome, the stars and the colour clouds appear only during the ride.
+- It began as a copy of the Galaxy Coaster (itself a copy of the Mine Train): three files of one shape now. Same warning as D-042.

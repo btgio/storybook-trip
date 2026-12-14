@@ -74,6 +74,9 @@ function groundTexture(size) {
     g.beginPath();
     g.moveTo(px(roundLagoon(75, EPCOT.ring).x), pz(roundLagoon(75, EPCOT.ring).z));
     g.lineTo(px(ICE.from.x), pz(ICE.from.z));
+    // ...and the path from the plaza across to Cosmic Rewind.
+    g.moveTo(px(EPCOT.plaza.x), pz(EPCOT.plaza.z + 3));
+    g.lineTo(px(25), pz(380));
     g.stroke();
     g.lineWidth = (6 + grow) * m;
     for (const country of EPCOT.countries) {
@@ -471,6 +474,7 @@ export async function buildEpcot(tools) {
     const off = Math.min(turn % 360, 360 - (turn % 360));
     if (off < 16) continue; // the way in
     if (turn % 360 > 52 && turn % 360 < 98) continue; // the path out to the ice boats
+    if (turn % 360 > 17 && turn % 360 <= 52) continue; // Cosmic Rewind flies here, behind Mexico
     const spot = roundLagoon(turn, EPCOT.far + random.range(12, 21));
     await put('hex', random.pick(trees), spot.x, spot.z, random.range(5.5, 8.5), random() * 6.28);
     solid(spot.x, spot.z, 1);
@@ -481,6 +485,7 @@ export async function buildEpcot(tools) {
     const x = ICE.x + Math.cos(a) * random.range(19.5, 23);
     const z = ICE.z + Math.sin(a) * random.range(19.5, 23);
     if (Math.hypot(x - ICE.from.x, z - ICE.from.z) < 12 || Math.hypot(x - EPCOT.x, z - EPCOT.z) < EPCOT.far + 8) continue;
+    if (Math.hypot(x - 59.5, z - 372) < 42) continue; // Cosmic Rewind's dome of space closes over this ground
     await put('hex', random.pick(['tree_single_A', 'tree_single_B', 'trees_A_medium']), x, z, random.range(5.5, 8), random() * 6.28);
     solid(x, z, 1);
   }
@@ -489,6 +494,7 @@ export async function buildEpcot(tools) {
     for (let i = 0; i < 7; i += 1) { // stopping short of the glider's launch pad
       const z = MONORAIL.epcot.z - 6 + i * 6.4;
       const x = plaza.x + side * (Math.abs(z - plaza.z) < plaza.r + 3 ? plaza.r + random.range(5, 9) : random.range(11, 18));
+      if (side > 0 && z > 352) continue; // the way across to Cosmic Rewind, and the edge of its dome
       await put('hex', random.pick(trees), x, z, random.range(5, 7.5), random() * 6.28);
       solid(x, z, 1);
     }

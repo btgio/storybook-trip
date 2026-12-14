@@ -36,6 +36,7 @@ import { createSafari } from './rides/safari.js';
 import { createTeacups } from './rides/teacups.js';
 import { nameArch, starGeometry } from './shapes.js';
 import { createFinale } from './finale.js';
+import { createCosmic } from './rides/cosmic.js';
 import { createGalaxy } from './rides/galaxy.js';
 import { createSnowmen } from './snowmen.js';
 import { createShop } from './shop.js';
@@ -384,9 +385,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     scene.add(group);
     into[name] = { add: (...objects) => group.add(...objects) };
   }
-  const rides = [createCarousel({ scene: into.park, world }), createFlyers({ scene: into.park, world }), createTeacups({ scene: into.park, world }), createKiddie({ scene: into.park, world }), createLagoon({ scene: into.park, world }), createMine({ scene: into.park, world }), createJungle({ scene: into.park, world, loader, models: MODELS }), createGlider({ scene: into.epcot }), createIce({ scene: into.epcot, world }), createSafari({ scene: into.animal, world, say: (words, seconds) => toast(words, seconds) }), createGlowWing({ scene: into.animal }), createGalaxy({ scene: into.park, world }), createHoney({ scene: into.park, world })];
+  const rides = [createCarousel({ scene: into.park, world }), createFlyers({ scene: into.park, world }), createTeacups({ scene: into.park, world }), createKiddie({ scene: into.park, world }), createLagoon({ scene: into.park, world }), createMine({ scene: into.park, world }), createJungle({ scene: into.park, world, loader, models: MODELS }), createGlider({ scene: into.epcot }), createIce({ scene: into.epcot, world }), createSafari({ scene: into.animal, world, say: (words, seconds) => toast(words, seconds) }), createGlowWing({ scene: into.animal }), createGalaxy({ scene: into.park, world }), createHoney({ scene: into.park, world }), createCosmic({ scene: into.epcot, world })];
   const RIDE_PARK = new Map();
-  rides.forEach((ride) => RIDE_PARK.set(ride, { glider: 'epcot', ice: 'epcot', safari: 'animal', glowwing: 'animal' }[ride.id] || 'park'));
+  rides.forEach((ride) => RIDE_PARK.set(ride, { glider: 'epcot', ice: 'epcot', cosmic: 'epcot', safari: 'animal', glowwing: 'animal' }[ride.id] || 'park'));
   const stamps = JSON.parse(localStorage.getItem('omft.rides') || '{}');
   const ridesEl = hud.querySelector('.rides');
   const boardEl = hud.querySelector('.board');
@@ -1165,6 +1166,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     glowwing: 'We rode a giant glowing moth at night!',
     galaxy: 'We zoomed through the stars on a rocket!',
     honey: 'We bounced along in a giant honey pot!',
+    cosmic: 'We launched BACKWARDS into space and spun round the planets!',
   };
   const finale = createFinale({
     ui,
@@ -1357,7 +1359,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
   ui.appendChild(travelFade);
   const PARKS = {
     park: { box: BOUNDS, label: '🚝 To the Magic Kingdom', hello: '🚝 Welcome back to the Magic Kingdom!' },
-    epcot: { box: EPCOT.box, label: '🚝 To Epcot', hello: '🚝 Welcome to Epcot! The countries of the world are all round the lagoon.' },
+    epcot: { box: EPCOT.box, label: '🚝 To Epcot', hello: '🚝 Welcome to Epcot! Cosmic Rewind is on your left, and the countries are all round the lagoon.' },
     animal: { box: ANIMAL.box, label: '🚝 To Animal Kingdom', hello: '🚝 Welcome to Animal Kingdom! The safari is up the path to the left.' },
   };
   let travelling = false;
