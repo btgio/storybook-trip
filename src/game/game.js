@@ -45,6 +45,7 @@ import { styleScene, styleUniforms } from './style.js';
 import { createVoices } from './voices.js';
 import { loadSlot } from './slots.js';
 import { ANIMAL, EPCOT, HOME, MONORAIL, SHIP, onShip } from './layout.js';
+import { BALL } from './epcot.js';
 import { clamp, lerp, smooth, turnToward } from './util.js';
 import { BOUNDS, CASTLE, PLAZA, buildWorld } from './world.js';
 
@@ -2077,6 +2078,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     view.reach += (reach - view.reach) * Math.min(1, dt * 5);
     wantPosition.set(hp.x - forward.x * view.reach, view.height + (view.distance - view.reach) * 0.3 + air.y * 0.55, hp.z - forward.z * view.reach);
     wantLook.set(hp.x + forward.x * 4, 2.5 + air.y * 0.7 + (rider.on ? 1.5 : 0), hp.z + forward.z * 4);
+    // Under the big silver ball at Epcot the camera keeps below it, never inside.
+    const underBall = Math.hypot(wantPosition.x - EPCOT.plaza.x, wantPosition.z - EPCOT.plaza.z);
+    if (underBall < BALL.r + 0.8) wantPosition.y = Math.min(wantPosition.y, BALL.y - Math.sqrt(Math.max(0, (BALL.r + 0.8) ** 2 - underBall * underBall)) - 0.5);
     if (debug.shot) {
       camera.position.fromArray(debug.shot.from);
       look.fromArray(debug.shot.to);

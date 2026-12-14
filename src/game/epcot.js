@@ -1,11 +1,11 @@
 // Epcot: the second park. A lagoon ringed by a promenade and the eleven
 // countries of World Showcase in their real order, an entrance plaza with a
-// fountain of flags, and a monorail stop. Everything here is original and
+// big silver ball, and a monorail stop. Everything here is original and
 // built from plain shapes plus a few public-domain kit buildings: the
 // countries are suggested by ordinary real-world architecture (a stepped
 // pyramid, a pagoda, a bell tower), not copied from the park's own
-// buildings, and there is deliberately no giant sphere. Real names appear
-// only as plain text on signs.
+// buildings. The big silver ball stands over the entrance plaza, as Mark
+// asked (D-051). Real names appear only as plain text on signs.
 
 import * as THREE from 'three';
 import { EPCOT, ICE, MONORAIL, roundLagoon } from './layout.js';
@@ -165,8 +165,92 @@ export function monorailStop(scene, batch, mat, stop, back, stripe) {
   batch.add(sign);
 }
 
+// The big silver ball over the entrance: a geodesic sphere of little raised
+// triangular panels on three pairs of legs, high enough to walk under. Its
+// panels catch the light as the camera moves, and at night a scatter of
+// coloured lights twinkles over it.
+export const BALL = { r: 9.5, y: 16 };
+function buildBall({ scene, plaza, solid, bulbs, night, place, mat }) {
+  const { r, y } = BALL;
+  const base = new THREE.IcosahedronGeometry(r, 5); // not indexed: three corners per face
+  const from = base.attributes.position;
+  const positions = [];
+  const colors = [];
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const m = new THREE.Vector3();
+  const tone = new THREE.Color();
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  for (let i = 0; i < from.count; i += 3) {
+    a.fromBufferAttribute(from, i);
+    b.fromBufferAttribute(from, i + 1);
+    c.fromBufferAttribute(from, i + 2);
+    // Each face becomes a shallow three-sided pyramid, like the ball's panels.
+    m.copy(a).add(b).add(c).divideScalar(3).setLength(r * 1.028);
+    for (const [p, q] of [[a, b], [b, c], [c, a]]) {
+      positions.push(p.x, p.y, p.z, q.x, q.y, q.z, m.x, m.y, m.z);
+      tone.setHSL(0.6, 0.2, 0.72 + random() * 0.14);
+      for (let k = 0; k < 3; k += 1) colors.push(tone.r, tone.g, tone.b);
+    }
+  }
+  base.dispose();
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals(); // flat, since no corner is shared
+  const silver = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 70, specular: '#f4f8ff', emissive: '#4f4ad0', emissiveIntensity: 0 });
+  const ball = new THREE.Mesh(geometry, silver);
+  ball.position.set(plaza.x, y, plaza.z);
+  ball.castShadow = true;
+  ball.receiveShadow = true;
+  scene.add(ball);
+  if (night) night.fades.push((k) => (silver.emissiveIntensity = k * 0.55));
+
+  // Three pairs of legs, leaning in a little, with the way through the middle left clear.
+  const legMat = mat('#dfe4ec');
+  const up = new THREE.Vector3(0, 1, 0);
+  const foot = new THREE.Vector3();
+  const top = new THREE.Vector3();
+  for (const turn of [0, 120, 240]) {
+    const t = (turn * Math.PI) / 180;
+    const out = { x: Math.cos(t), z: Math.sin(t) };
+    const side = { x: -out.z, z: out.x };
+    for (const s of [-0.9, 0.9]) {
+      foot.set(plaza.x + out.x * 4.4 + side.x * s, 0, plaza.z + out.z * 4.4 + side.z * s);
+      const reach = 3.9;
+      top.set(plaza.x + out.x * reach + side.x * s * 0.8, y - Math.sqrt(r * r - reach * reach) + 0.6, plaza.z + out.z * reach + side.z * s * 0.8);
+      const length = foot.distanceTo(top);
+      const leg = place(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, length, 8), legMat), (foot.x + top.x) / 2, length / 2, (foot.z + top.z) / 2);
+      leg.quaternion.setFromUnitVectors(up, m.copy(top).sub(foot).normalize());
+      leg.position.y = (foot.y + top.y) / 2;
+      solid(foot.x, foot.z, 0.55);
+    }
+    // A wide foot plate under each pair.
+    place(new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.7, 0.3, 12), mat('#cfd5de')), plaza.x + out.x * 4.4, 0.15, plaza.z + out.z * 4.4);
+  }
+
+  // Coloured lights scattered over the ball, to twinkle after dark.
+  if (bulbs) {
+    const shades = ['#ffffff', '#9fd0ff', '#d7a8ff', '#ffb0e0', '#a8ffe0'].map((hex) => new THREE.Color(hex));
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    const count = 90;
+    for (let i = 0; i < count; i += 1) {
+      const h = 1 - ((i + 0.5) / count) * 1.7; // the top of the ball and most of the way down
+      const ring = Math.sqrt(1 - h * h);
+      const a = i * golden;
+      const reach = r * 1.04;
+      bulbs.push({ x: plaza.x + Math.cos(a) * ring * reach, y: y + h * reach, z: plaza.z + Math.sin(a) * ring * reach, tone: shades[i % shades.length] });
+    }
+  }
+}
+
 export async function buildEpcot(tools) {
-  const { scene, put, solid, random, lampSpots, batch, waters } = tools;
+  const { scene, put, solid, random, lampSpots, batch, waters, bulbs, night } = tools;
   // One material per colour, shared by every building, so the whole park bakes into a few meshes.
   const mats = new Map();
   const mat = (color, options) => {
@@ -215,15 +299,9 @@ export async function buildEpcot(tools) {
     place(new THREE.Mesh(new THREE.ConeGeometry(0.34, h, 8), mat('#dff4ff', { emissive: '#9fdcff', emissiveIntensity: 0.5, transparent: true, opacity: 0.85 })), EPCOT.x + Math.cos(a) * r, 0.7 + h / 2, EPCOT.z + Math.sin(a) * r);
   }
 
-  // ---- the entrance plaza: a fountain of flags (an original centrepiece) ----
+  // ---- the entrance plaza: the big silver ball on its legs, with flags round it ----
   const plaza = EPCOT.plaza;
-  place(new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5, 0.7, 24), mat('#e9e2d6')), plaza.x, 0.35, plaza.z);
-  place(new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.1, 0.1, 24), mat('#58bfe8', { emissive: '#2f8fc0', emissiveIntensity: 0.3 })), plaza.x, 0.72, plaza.z);
-  place(new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2, 1.6, 12), mat('#fff6dc')), plaza.x, 1.4, plaza.z);
-  place(new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.1, 2.4, 12), mat('#fff6dc')), plaza.x, 3.4, plaza.z);
-  place(new THREE.Mesh(new THREE.ConeGeometry(0.5, 5.5, 5), mat('#f5c542', { emissive: '#a86a00', emissiveIntensity: 0.4 })), plaza.x, 7.3, plaza.z);
-  solid(plaza.x, plaza.z, 5.2);
-  lampSpots.push({ x: plaza.x, y: 10.4, z: plaza.z, size: 12, tone: [1, 0.9, 0.55] });
+  buildBall({ scene, plaza, solid, bulbs, night, place, mat });
   // Eleven tall flags round the plaza, one colour for each country to come.
   const flagTones = ['#3fae5a', '#d8382e', '#f5c542', '#2b2b2b', '#58c98a', '#3b6fd6', '#ffffff', '#c8382e', '#3f6fd6', '#b03a4a', '#e8483c'];
   flagTones.forEach((tone, i) => {

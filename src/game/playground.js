@@ -177,10 +177,10 @@ export function buildPlayground(scene, world) {
     const spot = roundLagoon(75, d);
     coinSpots.push([spot.x, 0.9, spot.z]);
   }
-  // A ring high over the plaza fountain's rim, for a jump from its edge.
+  // A ring in the shade under the big silver ball.
   for (let i = 0; i < 8; i += 1) {
-    const a = (i / 8) * Math.PI * 2;
-    coinSpots.push([EPCOT.plaza.x + Math.cos(a) * 6.6, 1.6, EPCOT.plaza.z + Math.sin(a) * 6.6]);
+    const a = ((i + 0.5) / 8) * Math.PI * 2;
+    coinSpots.push([EPCOT.plaza.x + Math.cos(a) * 6.6, 0.9, EPCOT.plaza.z + Math.sin(a) * 6.6]);
   }
 
   // ---- Animal Kingdom ----

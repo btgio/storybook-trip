@@ -32,7 +32,9 @@ const server = createServer(async (req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 await mkdir('clips', { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
-const page = await browser.newPage({ viewport: { width: 1194, height: 834 } });
+// VIEW=1366x768 tries another window size (the default is an 11-inch iPad on its side).
+const [viewWidth, viewHeight] = (process.env.VIEW || '1194x834').split('x').map(Number);
+const page = await browser.newPage({ viewport: { width: viewWidth, height: viewHeight } });
 // Pictures are taken at full quality: this slow software renderer would otherwise trip the automatic lighter setting.
 await page.addInitScript(() => { if (!localStorage.getItem('omft.quality')) localStorage.setItem('omft.quality', 'full'); });
 // OPEN_ALL=1 starts with every level of the two newest rides open, to test one level alone (ONLY_LEVEL=3).
@@ -775,6 +777,9 @@ if (want('epcot')) {
   for (const [name, from, to] of [
     ['above', [0, 150, 350], [0, 0, 430]],
     ['entrance', [0, 7, 355], [0, 3, 390]],
+    ['ball', [-8, 5, 340], [0, 14, 376]],
+    ['ballfar', [30, 20, 470], [0, 12, 376]],
+    ['under', [1, 4.5, 366], [0, 3, 392]],
     ['east', [6, 9, 418], [42, 3, 436]],
     ['south', [0, 9, 430], [0, 4, 485]],
     ['west', [-6, 9, 418], [-42, 3, 436]],
@@ -784,6 +789,12 @@ if (want('epcot')) {
     if (process.env.ONLY_VIEW && process.env.ONLY_VIEW !== name) continue;
     await shot(from, to);
     await snap(`epcot-${name}`, 2500);
+  }
+  if (!process.env.ONLY_VIEW || process.env.ONLY_VIEW === 'ballnight') {
+    await g(() => window.__game.debug.setNight(1));
+    await shot([-8, 5, 340], [0, 14, 376]);
+    await snap('epcot-ballnight', 3000);
+    await g(() => window.__game.debug.setNight(0));
   }
   if (!process.env.LOOK_ONLY) {
     await shot(null, null);

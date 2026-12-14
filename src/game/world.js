@@ -944,7 +944,7 @@ export async function buildWorld(scene, loader, base = './models') {
 
   // ---- merge everything that never moves ----
   // The second park and the monorail stops (after the water, which it adds to).
-  await buildEpcot({ scene, put, solid, random, lampSpots, batch, waters });
+  await buildEpcot({ scene, put, solid, random, lampSpots, batch, waters, bulbs, night });
   await buildAnimal({ scene, put, solid, random, lampSpots, batch, waters });
   const baked = batch.build(scene);
 
