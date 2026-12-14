@@ -1552,7 +1552,12 @@ body {
 
 /* Fly Home: the cabin again, at sunset, with clouds to tap. */
 /* (the page's layers ignore touches unless they say otherwise; the story's flight sits inside one that does) */
-.flight.homeward { pointer-events: auto; }
+/* The story's full-screen layers, and the trip-photo viewer, take touches. (Everything in #ui ignores touches unless it says
+   otherwise; without this, a finger on the flight's or the hotel room's buttons went straight
+   through to the 3D picture behind them. They are display: none until opened.) */
+.flight,
+.theatre,
+.memory { pointer-events: auto; }
 .flight.homeward .sky { background: linear-gradient(#4a4aa8, #e58ac0 55%, #ffc08f); }
 .flight.homeward .sun { top: 52%; background: #ffd27a; }
 .flight.homeward .pane { width: clamp(300px, 46vw, 560px); border-radius: 40% / 34%; }

@@ -458,7 +458,10 @@ if (want('story')) {
   await snap('story-hug', 1500);
   await page.waitForTimeout(4500);
   console.log('3.', await where(), '| flight open:', await g(() => document.querySelector('.flight').classList.contains('open')));
-  for (let i = 0; i < 5; i += 1) { await page.click('.flight .peek', { force: true }); await page.waitForTimeout(250); }
+  // Pressed like a finger (no forcing): this fails if anything covers the button.
+  const moodBefore = await g(() => document.querySelector('.flight .mood i').style.width);
+  for (let i = 0; i < 5; i += 1) { await page.click('.flight:not(.homeward) .peek', { timeout: 60000 }); await page.waitForTimeout(250); }
+  console.log('3b. peekaboo pressed five times; mood bar', moodBefore, '->', await g(() => document.querySelector('.flight .mood i').style.width));
   await snap('story-flight', 300);
   await page.waitForTimeout(9000);
   await snap('story-flight-fussy', 300);
@@ -478,6 +481,22 @@ if (want('story')) {
   await page.waitForTimeout(4000);
   console.log('6.', await where(), '| video playing:', await g(() => { const v = document.querySelector('.theatre video'); return JSON.stringify({ open: document.querySelector('.theatre').classList.contains('open'), hasVideo: document.querySelector('.theatre').classList.contains('has-video'), paused: v.paused, t: +v.currentTime.toFixed(2), w: v.videoWidth }); }));
   await page.screenshot({ path: 'clips/shot-story-video.jpg', type: 'jpeg', quality: 88 });
+  // Pressed like a finger: a real tap at the button's middle, if the short test clip has not already ended and moved on by itself.
+  const spot = await g(() => {
+    const b = document.querySelector('.theatre.open .next');
+    if (!b) return null;
+    const r = b.getBoundingClientRect();
+    const x = r.x + r.width / 2;
+    const y = r.y + r.height / 2;
+    const top = document.elementFromPoint(x, y);
+    return { x, y, onTop: top === b || b.contains(top) ? true : `covered by ${top ? `${top.tagName}.${String(top.className).trim().replace(/\s+/g, '.')}` : 'nothing'}` };
+  });
+  if (spot) {
+    await page.mouse.click(spot.x, spot.y);
+    console.log('6b. tapped "On to the park!" (on top:', spot.onTop, ')');
+  } else {
+    console.log('6b. the test clip ended and the room moved on by itself (the "taps" check covers the button)');
+  }
   await page.waitForTimeout(6500);
   console.log('7.', await where(), '| seen:', await g(() => localStorage.getItem('omft.story')), '| toast:', await g(() => document.querySelector('.toast').textContent));
   await snap('story-park', 2500);
@@ -976,6 +995,43 @@ if (want('classics')) {
     await page.waitForTimeout(500);
   }
   console.log('book:', await g(() => JSON.parse(localStorage.getItem('omft.autographs') || '[]').filter((id) => ['pooh', 'mickey'].includes(id)).join(',')), '| pill:', await g(() => document.querySelector('.pill.book .n')?.textContent));
+}
+if (want('taps')) {
+  // Every button on every screen must be the thing a finger lands on. Open each layer of the page
+  // in turn and ask what is on top at the middle of each of its buttons. (Tests that press buttons
+  // with a forced or scripted click cannot see a button that a finger would miss.)
+  const result = await page.evaluate(() => {
+    const out = [];
+    const layers = [...document.querySelectorAll('#ui > *')];
+    // Close anything an earlier check left open, so each layer is tested on its own.
+    const before = layers.map((layer) => ({ layer, className: layer.className, hidden: layer.hidden }));
+    for (const layer of layers) layer.classList.remove('open', 'show', 'on');
+    for (const layer of layers) {
+      const saved = { className: layer.className, hidden: layer.hidden };
+      layer.hidden = false;
+      layer.classList.add('open', 'show', 'on');
+      const name = `${layer.tagName.toLowerCase()}.${String(saved.className).trim().replace(/\s+/g, '.')}`;
+      for (const button of layer.querySelectorAll('button')) {
+        if (!button.offsetParent || button.disabled || getComputedStyle(button).visibility === 'hidden') continue;
+        const r = button.getBoundingClientRect();
+        if (r.width < 4 || r.height < 4 || r.x + r.width < 0 || r.y + r.height < 0 || r.x > innerWidth || r.y > innerHeight) continue;
+        const top = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, r.x + r.width / 2)), Math.min(innerHeight - 1, Math.max(0, r.y + r.height / 2)));
+        const ok = top === button || button.contains(top);
+        if (!ok) out.push(`BLOCKED ${name} "${button.textContent.trim().slice(0, 30)}" covered by ${top ? `${top.tagName}.${String(top.className).trim().replace(/\s+/g, '.')}` : 'nothing'}`);
+        else out.push(`OK ${name} "${button.textContent.trim().slice(0, 30)}"`);
+      }
+      layer.className = saved.className;
+      layer.hidden = saved.hidden;
+    }
+    for (const { layer, className, hidden } of before) {
+      layer.className = className;
+      layer.hidden = hidden;
+    }
+    return out;
+  });
+  const blocked = result.filter((line) => line.startsWith('BLOCKED'));
+  console.log(`taps: ${result.length - blocked.length} buttons OK, ${blocked.length} blocked`);
+  console.log(blocked.join('\n'));
 }
 if (want('volume')) {
   // The volume setting in the grown-ups' panel: picks, saves, and survives a reload.
