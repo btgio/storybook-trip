@@ -39,6 +39,7 @@ import { createFinale } from './finale.js';
 import { createCosmic } from './rides/cosmic.js';
 import { createGalaxy } from './rides/galaxy.js';
 import { createGhostManor } from './rides/ghost.js';
+import { createKitchen } from './rides/kitchen.js';
 import { createSnowmen } from './snowmen.js';
 import { createSteamboat } from './steamboat.js';
 import { createShop } from './shop.js';
@@ -388,9 +389,9 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     scene.add(group);
     into[name] = { add: (...objects) => group.add(...objects) };
   }
-  const rides = [createCarousel({ scene: into.park, world }), createFlyers({ scene: into.park, world }), createTeacups({ scene: into.park, world }), createKiddie({ scene: into.park, world }), createLagoon({ scene: into.park, world }), createMine({ scene: into.park, world }), createJungle({ scene: into.park, world, loader, models: MODELS }), createGlider({ scene: into.epcot }), createIce({ scene: into.epcot, world }), createSafari({ scene: into.animal, world, say: (words, seconds) => toast(words, seconds) }), createGlowWing({ scene: into.animal }), createGalaxy({ scene: into.park, world }), createHoney({ scene: into.park, world }), createCosmic({ scene: into.epcot, world }), createGhostManor({ scene: into.park, world })];
+  const rides = [createCarousel({ scene: into.park, world }), createFlyers({ scene: into.park, world }), createTeacups({ scene: into.park, world }), createKiddie({ scene: into.park, world }), createLagoon({ scene: into.park, world }), createMine({ scene: into.park, world }), createJungle({ scene: into.park, world, loader, models: MODELS }), createGlider({ scene: into.epcot }), createIce({ scene: into.epcot, world }), createSafari({ scene: into.animal, world, say: (words, seconds) => toast(words, seconds) }), createGlowWing({ scene: into.animal }), createGalaxy({ scene: into.park, world }), createHoney({ scene: into.park, world }), createCosmic({ scene: into.epcot, world }), createGhostManor({ scene: into.park, world }), createKitchen({ scene: into.epcot, world })];
   const RIDE_PARK = new Map();
-  rides.forEach((ride) => RIDE_PARK.set(ride, { glider: 'epcot', ice: 'epcot', cosmic: 'epcot', safari: 'animal', glowwing: 'animal' }[ride.id] || 'park'));
+  rides.forEach((ride) => RIDE_PARK.set(ride, { glider: 'epcot', ice: 'epcot', cosmic: 'epcot', kitchen: 'epcot', safari: 'animal', glowwing: 'animal' }[ride.id] || 'park'));
   const stamps = JSON.parse(localStorage.getItem('omft.rides') || '{}');
   const ridesEl = hud.querySelector('.rides');
   const boardEl = hud.querySelector('.board');
@@ -965,7 +966,28 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     medalPanel.classList.add('open');
   }
 
+  // A ride that happens somewhere else (`teleports`, like the giant kitchen) starts and ends
+  // behind the same soft fade as the monorail, and the camera jumps instead of flying there.
+  let rideFading = false;
   function startRide(ride) {
+    if (mode.name !== 'play' || riding.ride || rider.on || rideFading) return;
+    if (ride.teleports) {
+      rideFading = true;
+      audio.unlock();
+      audio.whoosh();
+      boardEl.classList.remove('show');
+      travelFade.classList.add('on');
+      setTimeout(() => {
+        rideFading = false;
+        beginRide(ride);
+        riding.snap = true;
+        setTimeout(() => travelFade.classList.remove('on'), 250);
+      }, 650);
+      return;
+    }
+    beginRide(ride);
+  }
+  function beginRide(ride) {
     if (mode.name !== 'play' || riding.ride || rider.on) return;
     audio.unlock();
     Object.assign(air, { y: 0, vy: 0, grounded: true, jumps: 0 });
@@ -984,6 +1006,21 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     toast(`${ride.icon} ${ride.name}! ${ride.hint}`, 5);
   }
   function finishRide() {
+    const ride = riding.ride;
+    if (ride.teleports && !riding.leaving) {
+      riding.leaving = true;
+      travelFade.classList.add('on');
+      setTimeout(() => {
+        endRide();
+        riding.leaving = false;
+        cameraSnap = true;
+        setTimeout(() => travelFade.classList.remove('on'), 250);
+      }, 650);
+      return;
+    }
+    if (!riding.leaving) endRide();
+  }
+  function endRide() {
     const ride = riding.ride;
     const summary = ride.summary();
     const reward = ride.reward ? ride.reward() : null;
@@ -1189,6 +1226,7 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
     honey: 'We bounced along in a giant honey pot, and met Pooh and Piglet!',
     cosmic: 'We launched BACKWARDS into space and spun round the planets!',
     ghost: 'We rode round the Friendly Ghost Manor and the ghosts did silly tricks!',
+    kitchen: 'We shrank as small as mice and drove round a giant kitchen with Chef Pip!',
   };
   const finale = createFinale({
     ui,
@@ -2088,7 +2126,8 @@ export async function createGame({ canvas, ui, onProgress = () => {} }) {
       look.fromArray(debug.shot.to);
     } else if (riding.ride) {
       riding.ride.view(time - riding.since, rideContext, wantPosition, wantLook);
-      const ease = Math.min(1, dt * 3.5);
+      const ease = riding.snap ? 1 : Math.min(1, dt * 3.5);
+      riding.snap = false;
       camera.position.lerp(wantPosition, ease);
       look.lerp(wantLook, ease);
     } else if (mode.name === 'title') {
